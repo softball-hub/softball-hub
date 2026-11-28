@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drill Library</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.109.0/dist/umd/supabase.js"></script>
+<style>
+:root{--ink:#14213d;--chalk:#f2f4f3;--card:#fff;--ball:#d6e84a;--clay:#8a4b2d;--line:#d9dedb;--mute:#5d6672}
+*{box-sizing:border-box}
+body{margin:0;background:var(--chalk);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;padding-bottom:84px}
+h1,h2,h3{font-family:"Barlow Condensed",Impact,sans-serif;margin:0;letter-spacing:.2px}
+header{background:var(--ink);color:#fff;padding:18px 16px 14px;position:sticky;top:0;z-index:5}
+header h1{font-size:30px;line-height:1}
+header small{color:#aab4c8}
+main{max-width:860px;margin:0 auto;padding:16px}
+input,select,textarea,button{font:inherit;color:inherit}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;margin:4px 0 12px}
+textarea{min-height:80px}
+label{font-weight:600;font-size:14px}
+button{cursor:pointer;border:0;border-radius:8px;padding:11px 16px;background:var(--ink);color:#fff;font-weight:600}
+button.alt{background:#fff;color:var(--ink);border:1px solid var(--line)}
+button.ball{background:var(--ball);color:var(--ink)}
+button.danger{background:#fff;color:#a12626;border:1px solid #e2b8b8}
+button.sm{padding:6px 10px;font-size:14px}
+:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
+.search{margin:12px 0 0;background:#223559;border:0;color:#fff}
+.search::placeholder{color:#aab4c8}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 12px}
+.chip{white-space:nowrap;background:#fff;border:1px solid var(--line);color:var(--ink);border-radius:99px;padding:7px 14px}
+.chip.on{background:var(--ink);color:#fff}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{background:var(--ink);color:#fff;border-radius:12px;padding:18px 14px;text-align:left;min-height:96px;display:flex;flex-direction:column;justify-content:space-between}
+.tile h3{font-size:24px}.tile span{color:var(--ball);font-size:14px}
+.row{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px;cursor:pointer;align-items:center}
+.thumb{width:104px;height:66px;border-radius:6px;background:#cfd6d2 center/cover;flex:none}
+.row h3{font-size:21px}.meta{color:var(--mute);font-size:14px}
+.tag{display:inline-block;background:#e8eceb;border-radius:4px;padding:1px 7px;margin:4px 4px 0 0;font-size:13px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 0 max(6px,env(safe-area-inset-bottom));z-index:6}
+nav button{background:none;color:var(--mute);padding:8px 9px;font-size:15px}nav button.on{color:var(--ink);box-shadow:inset 0 -3px 0 var(--ball)}
+dialog{border:0;border-radius:14px;padding:0;width:min(640px,94vw);max-height:92vh}
+dialog::backdrop{background:rgba(10,15,30,.6)}
+.dlg{padding:16px}video{width:100%;border-radius:8px;background:#000;max-height:60vh}
+.msg{padding:10px 12px;border-radius:8px;background:#fff5cc;margin:8px 0}
+.pi{display:grid;grid-template-columns:1fr 64px auto;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:8px}
+.pi input{margin:0;padding:7px}.tot{font:700 26px "Barlow Condensed",sans-serif}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+@media print{header,nav,.noprint{display:none!important}body{background:#fff}}
+</style>
+</head>
+<body>
+<header><h1>Drill Library</h1><small id="who"></small><input id="q" class="search" type="search" placeholder="Search drills, skills, tags" oninput="S.q=this.value;S.view='home';draw()"></header>
+<main id="app"></main>
+<nav id="nav"></nav>
+<dialog id="dlg"></dialog>
+
+<script>
+// ===== Paste your two Supabase values here (Project Settings > API) =====
+const SUPABASE_URL = 'https://hzpxbtfpxkajbiebolpk.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_v-eQS_NG5X-9YkFoxh9dHA_X12AnVsk';
+// =======================================================================
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const CATS = {
+  'Hitting':['Tee work','Soft toss','Live BP','Bunting','Mechanics'],
+  'Pitching':['Mechanics','Spin & movement','Command','Warm-up'],
+  'Catching':['Blocking','Receiving','Throwing'],
+  'Infield':['Ground balls','Double plays','Footwork','Throwing'],
+  'Outfield':['Fly balls','Tracking','Throwing','Communication'],
+  'Baserunning':['Leads & steals','Sliding','Reads'],
+  'Team defense':['Situations','Cutoffs & relays','Communication'],
+  'Warm-up & conditioning':['Dynamic warm-up','Arm care','Speed & agility']
+};
+const S = {user:null, role:null, drills:[], thumbs:{}, plans:[], players:[], metrics:[], entries:[], view:'home', q:'', cat:'', plan:null, sv:'player', pid:'', tm:'', td:''};
+const $ = s => document.querySelector(s);
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const isAdmin = () => S.role === 'admin';
+const drill = id => S.drills.find(d => d.id === id);
+const thumbStyle = d => S.thumbs[d.thumb_path] ? `style="background-image:url('${S.thumbs[d.thumb_path]}')"` : '';
+
+async function boot() {
+  const {data:{session}} = await sb.auth.getSession();
+  S.user = session?.user || null;
+  if (S.user) await loadAll();
+  draw();
+}
+sb.auth.onAuthStateChange((ev, session) => { if (ev === 'SIGNED_IN' && !S.user) { S.user = session.user; loadAll().then(draw); } });
+
+async function loadAll() {
+  const p = await sb.from('profiles').select('role').eq('id', S.user.id).single();
+  S.role = p.data?.role || 'pending';
+  if (S.role === 'pending') return;
+  const d = await sb.from('drills').select('*').order('created_at', {ascending:false});
+  S.drills = d.data || [];
+  const paths = S.drills.map(x => x.thumb_path).filter(Boolean);
+  S.thumbs = {};
+  if (paths.length) {
+    const t = await sb.storage.from('drills').createSignedUrls(paths, 3600);
+    (t.data || []).forEach(x => { if (x.signedUrl) S.thumbs[x.path] = x.signedUrl; });
+  }
+  const pl = await sb.from('plans').select('*').order('created_at', {ascending:false});
+  S.plans = pl.data || [];
+  if (isAdmin()) {
+    const [a, b, c] = await Promise.all([
+      sb.from('players').select('*').order('name'),
+      sb.from('metrics').select('*').order('sort'),
+      sb.from('stat_entries').select('*').order('recorded_on', {ascending:false})]);
+    S.players = a.data || []; S.metrics = b.data || []; S.entries = c.data || [];
+  }
+}
+
+function draw() {
+  $('#who').textContent = S.user ? S.user.email + (S.role ? ' · ' + S.role : '') : 'Private coaching library';
+  $('#q').style.display = S.user && S.role !== 'pending' && S.view === 'home' ? '' : 'none';
+  if (!S.user) { $('#nav').innerHTML = ''; return $('#app').innerHTML = authView(); }
+  if (S.role === 'pending') { $('#nav').innerHTML = ''; return $('#app').innerHTML = `<div class="msg">Your account is waiting for approval. Ask the coach to approve it, then <a href="#" onclick="location.reload()">refresh</a>.</div><button class="alt" onclick="signOut()">Sign out</button>`; }
+  const tabs = [['home','Library'], ...(isAdmin() ? [['add','Add drill']] : []), ['plans','Plans'], ...(isAdmin() ? [['players','Players'],['stats','Stats']] : []), ['out','Sign out']];
+  $('#nav').innerHTML = tabs.map(([v,l]) => `<button class="${S.view===v?'on':''}" onclick="${v==='out'?'signOut()':`go('${v}')`}">${l}</button>`).join('');
+  $('#app').innerHTML = {home:homeView, add:addView, plans:plansView, plan:planEditor, players:playersView, stats:statsView}[S.view]();
+}
+function go(v) { S.view = v; if (v === 'home') { S.q = ''; S.cat = ''; $('#q').value = ''; } draw(); scrollTo(0,0); }
+
+// ---------- sign in ----------
+function authView() {
+  return `<h2>Sign in</h2><p class="meta">Private library. New accounts need the coach's approval.</p>
+  <label>Email<input id="em" type="email" autocomplete="email"></label>
+  <label>Password<input id="pw" type="password" autocomplete="current-password"></label>
+  <div class="bar"><button onclick="signIn()">Sign in</button><button class="alt" onclick="signUp()">Create account</button></div><div id="am"></div>`;
+}
+const am = t => $('#am').innerHTML = `<div class="msg">${esc(t)}</div>`;
+async function signIn() { const r = await sb.auth.signInWithPassword({email:$('#em').value, password:$('#pw').value}); if (r.error) am(r.error.message); }
+async function signUp() {
+  const r = await sb.auth.signUp({email:$('#em').value, password:$('#pw').value});
+  if (r.error) return am(r.error.message);
+  am('Account created. Check your email to confirm it if asked, then sign in.');
+}
+async function signOut() { await sb.auth.signOut(); location.reload(); }
+
+// ---------- library ----------
+function filtered() {
+  const q = S.q.trim().toLowerCase();
+  return S.drills.filter(d => (!S.cat || d.category === S.cat) &&
+    (!q || [d.title, d.category, d.subcategory, d.notes, (d.tags||[]).join(' ')].join(' ').toLowerCase().includes(q)));
+}
+function homeView() {
+  const browsing = S.q || S.cat;
+  const chips = `<div class="chips"><button class="chip ${S.cat?'':'on'}" onclick="S.cat='';draw()">All</button>` +
+    Object.keys(CATS).map(c => `<button class="chip ${S.cat===c?'on':''}" onclick="S.cat='${c}';draw()">${esc(c)}</button>`).join('') + '</div>';
+  if (!S.drills.length) return `<div class="msg">No drills yet.${isAdmin() ? ' Tap "Add drill" to upload the first one.' : ''}</div>`;
+  if (!browsing) {
+    const tiles = Object.keys(CATS).map(c => `<button class="tile" onclick="S.cat='${c}';draw()"><h3>${esc(c)}</h3><span>${S.drills.filter(d=>d.category===c).length} drills</span></button>`).join('');
+    return `<h2>Browse by category</h2><div class="tiles" style="margin:10px 0 22px">${tiles}</div><h2 style="margin-bottom:10px">Recently added</h2>${S.drills.slice(0,6).map(card).join('')}`;
+  }
+  const list = filtered();
+  return chips + (list.length ? list.map(card).join('') : '<div class="msg">No drills match. Try fewer words or another category.</div>');
+}
+const card = d => `<div class="row" onclick="openDrill('${d.id}')"><div class="thumb" ${thumbStyle(d)}></div><div><h3>${esc(d.title)}</h3><div class="meta">${esc(d.category)}${d.subcategory ? ' / ' + esc(d.subcategory) : ''}</div>${(d.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div></div>`;
+
+async function openDrill(id) {
+  const d = drill(id), dlg = $('#dlg');
+  const v = await sb.storage.from('drills').createSignedUrl(d.video_path, 3600);
+  dlg.innerHTML = `<div class="dlg"><video src="${v.data?.signedUrl || ''}" controls playsinline></video>
+  <h2 style="margin-top:10px">${esc(d.title)}</h2><div class="meta">${esc(d.category)}${d.subcategory ? ' / ' + esc(d.subcategory) : ''}</div>
+  ${(d.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}
+  <p style="white-space:pre-wrap">${esc(d.notes)}</p>
+  ${d.source_url ? `<p class="meta">Source: <a href="${esc(d.source_url)}" target="_blank" rel="noopener">original link</a></p>` : ''}
+  <div class="bar">${S.plans.length ? `<select id="pp" style="width:auto;margin:0">${S.plans.map(p=>`<option value="${p.id}">${esc(p.title)}</option>`).join('')}</select><button class="ball" onclick="addToPlan('${d.id}')">Add to plan</button>` : '<span class="meta">Create a plan to add drills to it.</span>'}
+  <button class="alt" onclick="dlg.close()">Close</button>${isAdmin() ? `<button class="danger" onclick="delDrill('${d.id}')">Delete</button>` : ''}</div></div>`;
+  dlg.showModal();
+  dlg.onclose = () => dlg.querySelector('video')?.pause();
+}
+async function delDrill(id) {
+  if (!confirm('Delete this drill and its video?')) return;
+  const d = drill(id);
+  await sb.storage.from('drills').remove([d.video_path, d.thumb_path].filter(Boolean));
+  await sb.from('drills').delete().eq('id', id);
+  dlg.close(); await loadAll(); draw();
+}
+
+// ---------- add drill (admin) ----------
+function addView() {
+  return `<h2>Add a drill</h2>
+  <label>Video file<input id="f" type="file" accept="video/*"></label>
+  <label>Title<input id="t" placeholder="e.g. One-knee tee drill"></label>
+  <label>Category<select id="c" onchange="subs()">${Object.keys(CATS).map(c=>`<option>${esc(c)}</option>`).join('')}</select></label>
+  <label>Subcategory<select id="s"></select></label>
+  <label>Tags (comma separated)<input id="g" placeholder="hips, rotation, 10U"></label>
+  <label>Coaching notes<textarea id="n" placeholder="What does this drill teach? Key cues?"></textarea></label>
+  <label>Original Facebook link (optional)<input id="u" type="url"></label>
+  <button class="ball" onclick="saveDrill()">Save to library</button><div id="sm"></div>${setTimeout(subs)&&''}`;
+}
+function subs() { const c = $('#c').value; $('#s').innerHTML = '<option value="">None</option>' + CATS[c].map(x => `<option>${esc(x)}</option>`).join(''); }
+const sm = t => $('#sm').innerHTML = `<div class="msg">${esc(t)}</div>`;
+function makeThumb(file) {
+  return new Promise(res => {
+    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto';
+    v.src = URL.createObjectURL(file);
+    v.onloadeddata = () => { v.currentTime = Math.min(1, (v.duration || 2) / 2); };
+    v.onseeked = () => {
+      const c = document.createElement('canvas'); c.width = 480; c.height = Math.round(480 * v.videoHeight / v.videoWidth) || 270;
+      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); c.toBlob(res, 'image/jpeg', .75); URL.revokeObjectURL(v.src);
+    };
+    v.onerror = () => res(null); setTimeout(() => res(null), 8000);
+  });
+}
+async function saveDrill() {
+  const f = $('#f').files[0], title = $('#t').value.trim();
+  if (!f || !title) return sm('Choose a video and enter a title.');
+  if (f.size > 50 * 1024 * 1024) return sm('That video is over 50 MB, the free storage limit per file. Shrink it first, then try again.');
+  sm('Uploading video...');
+  const id = crypto.randomUUID(), ext = (f.name.split('.').pop() || 'mp4').toLowerCase(), vp = `videos/${id}.${ext}`;
+  const up = await sb.storage.from('drills').upload(vp, f, {contentType: f.type || 'video/mp4'});
+  if (up.error) return sm('Upload failed: ' + up.error.message);
+  let tp = null;
+  try { const b = await makeThumb(f); if (b) { tp = `thumbs/${id}.jpg`; const r = await sb.storage.from('drills').upload(tp, b, {contentType:'image/jpeg'}); if (r.error) tp = null; } } catch (e) {}
+  const ins = await sb.from('drills').insert({title, category:$('#c').value, subcategory:$('#s').value || null,
+    tags:$('#g').value.split(',').map(x => x.trim()).filter(Boolean), notes:$('#n').value, source_url:$('#u').value || null, video_path:vp, thumb_path:tp});
+  if (ins.error) return sm('Save failed: ' + ins.error.message);
+  await loadAll(); S.view = 'add'; draw(); sm('Saved "' + title + '". Add another or go to Library.');
+}
+
+// ---------- practice plans ----------
+function plansView() {
+  return `<div class="bar"><h2 style="flex:1">Practice plans</h2><button class="ball" onclick="newPlan()">New plan</button></div>` +
+    (S.plans.length ? S.plans.map(p => {
+      const m = (p.items||[]).reduce((a,i) => a + (+i.minutes||0), 0);
+      return `<div class="row" onclick="editPlan('${p.id}')"><div><h3>${esc(p.title)}</h3><div class="meta">${p.plan_date || 'No date'} · ${(p.items||[]).length} drills · ${m} min</div></div></div>`;
+    }).join('') : '<div class="msg">No plans yet. Tap "New plan", then add drills from the plan or from any drill.</div>');
+}
+function newPlan() { S.plan = {title:'', plan_date:new Date().toISOString().slice(0,10), notes:'', items:[]}; S.view = 'plan'; draw(); }
+function editPlan(id) { S.plan = JSON.parse(JSON.stringify(S.plans.find(p => p.id === id))); S.view = 'plan'; draw(); }
+function sync() { const p = S.plan; p.title = $('#pt').value; p.plan_date = $('#pd').value || null; p.notes = $('#pn').value; p.items.forEach((i, k) => { i.minutes = +$('#m' + k).value || 0; i.note = $('#o' + k).value; }); }
+function planEditor() {
+  const p = S.plan, total = p.items.reduce((a,i) => a + (+i.minutes||0), 0);
+  return `<div class="bar noprint"><button class="alt sm" onclick="go('plans')">Back</button></div>
+  <label>Plan name<input id="pt" value="${esc(p.title)}" placeholder="e.g. Tuesday infield focus"></label>
+  <label>Date<input id="pd" type="date" value="${p.plan_date || ''}"></label>
+  ${p.items.map((i, k) => { const d = drill(i.drill_id); return `<div class="pi"><div><b>${k+1}. ${esc(d?.title || 'Removed drill')}</b><input id="o${k}" value="${esc(i.note||'')}" placeholder="Note for this drill" style="margin-top:6px"></div>
+    <input id="m${k}" type="number" min="0" value="${i.minutes||10}" aria-label="Minutes"><div class="noprint"><button class="alt sm" onclick="mv(${k},-1)">Up</button> <button class="alt sm" onclick="mv(${k},1)">Down</button> <button class="danger sm" onclick="rm(${k})">X</button></div></div>`; }).join('') || '<div class="msg">No drills yet. Pick one below.</div>'}
+  <div class="tot">Total: ${total} min</div>
+  <div class="bar noprint"><select id="ad" style="flex:1;margin:0"><option value="">Add a drill...</option>${S.drills.slice().sort((a,b)=>a.category.localeCompare(b.category)).map(d=>`<option value="${d.id}">${esc(d.category)}: ${esc(d.title)}</option>`).join('')}</select><button class="ball" onclick="addDrillToPlan()">Add</button></div>
+  <label>Plan notes<textarea id="pn">${esc(p.notes||'')}</textarea></label>
+  <div class="bar noprint"><button onclick="savePlan()">Save plan</button><button class="alt" onclick="sync();window.print()">Print</button>${p.id ? '<button class="danger" onclick="delPlan()">Delete</button>' : ''}</div><div id="sm"></div>`;
+}
+function addDrillToPlan() { const v = $('#ad').value; if (!v) return; sync(); S.plan.items.push({drill_id:v, minutes:10, note:''}); draw(); }
+function mv(k, d) { sync(); const a = S.plan.items, j = k + d; if (j < 0 || j >= a.length) return; [a[k], a[j]] = [a[j], a[k]]; draw(); }
+function rm(k) { sync(); S.plan.items.splice(k, 1); draw(); }
+async function savePlan() {
+  sync(); const p = S.plan; if (!p.title.trim()) return sm('Give the plan a name.');
+  const row = {title:p.title, plan_date:p.plan_date, notes:p.notes, items:p.items};
+  const r = p.id ? await sb.from('plans').update(row).eq('id', p.id).select().single() : await sb.from('plans').insert(row).select().single();
+  if (r.error) return sm('Save failed: ' + r.error.message);
+  S.plan = r.data; await loadAll(); sm('Plan saved.');
+}
+async function delPlan() { if (!confirm('Delete this plan?')) return; await sb.from('plans').delete().eq('id', S.plan.id); await loadAll(); go('plans'); }
+async function addToPlan(did) {
+  const pl = S.plans.find(p => p.id === $('#pp').value); if (!pl) return;
+  const items = [...(pl.items || []), {drill_id:did, minutes:10, note:''}];
+  await sb.from('plans').update({items}).eq('id', pl.id); await loadAll(); dlg.close(); alert('Added to "' + pl.title + '".');
+}
+// ---------- players (admin only) ----------
+const ageOf = d => { const [y, m, dd] = d.split('-').map(Number), n = new Date(); let a = n.getFullYear() - y; if (n.getMonth() + 1 < m || (n.getMonth() + 1 === m && n.getDate() < dd)) a--; return a; };
+const player = id => S.players.find(p => p.id === id);
+function playersView() {
+  return `<div class="bar"><h2 style="flex:1">Players</h2><button class="ball" onclick="playerForm()">Add player</button></div>` +
+    (S.players.length ? S.players.map(p => `<div class="row" onclick="playerForm('${p.id}')"><div class="thumb" style="width:52px;height:52px;display:grid;place-items:center;font:700 26px 'Barlow Condensed',sans-serif">${esc(p.jersey || '')}</div>
+      <div><h3>${esc(p.name)}</h3><div class="meta">${p.dob ? 'Age ' + ageOf(p.dob) + ' (born ' + p.dob + ')' : 'No birth date'}${p.position ? ' · ' + esc(p.position) : ''}${p.active ? '' : ' · inactive'}</div></div></div>`).join('')
+      : '<div class="msg">No players yet. Tap "Add player" to start your roster.</div>');
+}
+function playerForm(id) {
+  const p = id ? player(id) : {active:true}, dlg = $('#dlg');
+  const opt = (v, list) => list.map(x => `<option ${v === x ? 'selected' : ''}>${x}</option>`).join('');
+  dlg.innerHTML = `<div class="dlg"><h2>${id ? 'Edit player' : 'Add player'}</h2>
+  <label>Name<input id="pn1" value="${esc(p.name)}"></label>
+  <label>Jersey number<input id="pj" value="${esc(p.jersey)}" inputmode="numeric"></label>
+  <label>Date of birth<input id="pb" type="date" value="${p.dob || ''}"></label>
+  <label>Position<input id="pp1" value="${esc(p.position)}" placeholder="e.g. SS, P, C"></label>
+  <label>Bats<select id="pbt"><option value="">-</option>${opt(p.bats, ['R','L','S'])}</select></label>
+  <label>Throws<select id="pth"><option value="">-</option>${opt(p.throws, ['R','L'])}</select></label>
+  <label>Notes<textarea id="pno">${esc(p.notes)}</textarea></label>
+  <label><input id="pa" type="checkbox" style="width:auto;margin-right:8px" ${p.active ? 'checked' : ''}>Active on the roster</label>
+  <div class="bar"><button onclick="savePlayer('${id || ''}')">Save</button><button class="alt" onclick="dlg.close()">Cancel</button>${id ? `<button class="danger" onclick="delPlayer('${id}')">Delete</button>` : ''}</div><div id="sm"></div></div>`;
+  dlg.showModal();
+}
+async function savePlayer(id) {
+  const name = $('#pn1').value.trim(); if (!name) return sm('Enter the player name.');
+  const row = {name, jersey:$('#pj').value.trim() || null, dob:$('#pb').value || null, position:$('#pp1').value.trim() || null,
+    bats:$('#pbt').value || null, throws:$('#pth').value || null, notes:$('#pno').value || null, active:$('#pa').checked};
+  const r = id ? await sb.from('players').update(row).eq('id', id) : await sb.from('players').insert(row);
+  if (r.error) return sm('Save failed: ' + r.error.message);
+  dlg.close(); await loadAll(); draw();
+}
+async function delPlayer(id) {
+  if (!confirm('Delete this player and all their stats? This cannot be undone.')) return;
+  await sb.from('players').delete().eq('id', id); dlg.close(); await loadAll(); draw();
+}
+
+// ---------- stats (admin only) ----------
+const todayStr = () => new Date().toISOString().slice(0, 10);
+function statsView() {
+  if (!S.tm && S.metrics[0]) S.tm = S.metrics[0].id;
+  if (!S.td) S.td = todayStr();
+  const tabs = [['player','By player'], ['test','Test day'], ['metrics','Metrics']].map(([k, l]) => `<button class="chip ${S.sv === k ? 'on' : ''}" onclick="S.sv='${k}';draw()">${l}</button>`).join('');
+  return `<h2>Stats</h2><div class="chips">${tabs}</div>` + ({player:statsPlayer, test:statsTest, metrics:statsMetrics}[S.sv])();
+}
+function statsPlayer() {
+  if (!S.players.length) return '<div class="msg">Add players first, then record their stats here.</div>';
+  const sel = `<label>Player<select id="sp" onchange="S.pid=this.value;draw()"><option value="">Choose a player...</option>${S.players.map(p => `<option value="${p.id}" ${S.pid === p.id ? 'selected' : ''}>${p.jersey ? '#' + esc(p.jersey) + ' ' : ''}${esc(p.name)}</option>`).join('')}</select></label>`;
+  if (!S.pid || !player(S.pid)) return sel;
+  const blocks = S.metrics.map(m => {
+    const es = S.entries.filter(e => e.player_id === S.pid && e.metric_id === m.id);
+    if (!es.length) return `<div class="pi" style="grid-template-columns:1fr"><b>${esc(m.name)}</b><span class="meta">No entries yet</span></div>`;
+    const vals = es.map(e => +e.value), best = m.lower_is_better ? Math.min(...vals) : Math.max(...vals);
+    return `<details class="pi" style="grid-template-columns:1fr;display:block"><summary><b>${esc(m.name)}</b>: latest ${es[0].value} ${esc(m.unit || '')} <span class="meta">(${es[0].recorded_on}) · best ${best} · ${es.length} entries</span></summary>
+      ${es.map(e => `<div class="meta" style="padding:4px 0">${e.recorded_on}: <b>${e.value}</b> ${esc(m.unit || '')} ${e.note ? '· ' + esc(e.note) : ''} <button class="danger sm" onclick="delEntry('${e.id}')">X</button></div>`).join('')}</details>`;
+  }).join('');
+  const add = `<h3 style="margin-top:16px">Add an entry</h3><div class="bar"><select id="em1" style="flex:2;margin:0">${S.metrics.map(m => `<option value="${m.id}">${esc(m.name)}${m.unit ? ' (' + esc(m.unit) + ')' : ''}</option>`).join('')}</select>
+    <input id="ev" type="number" step="any" inputmode="decimal" placeholder="Value" style="flex:1;margin:0"><input id="ed" type="date" value="${todayStr()}" style="flex:1;margin:0"></div>
+    <input id="en" placeholder="Note (optional)"><button class="ball" onclick="addEntry()">Save entry</button><div id="sm"></div>`;
+  return sel + blocks + add;
+}
+async function addEntry() {
+  const v = parseFloat($('#ev').value); if (isNaN(v)) return sm('Enter a number for the value.');
+  const r = await sb.from('stat_entries').insert({player_id:S.pid, metric_id:$('#em1').value, value:v, recorded_on:$('#ed').value || todayStr(), note:$('#en').value || null});
+  if (r.error) return sm('Save failed: ' + r.error.message);
+  await loadAll(); draw();
+}
+async function delEntry(id) { if (!confirm('Delete this entry?')) return; await sb.from('stat_entries').delete().eq('id', id); await loadAll(); draw(); }
+function activePlayers() { return S.players.filter(p => p.active); }
+function statsTest() {
+  const act = activePlayers(); if (!act.length) return '<div class="msg">Add active players first.</div>';
+  const m = S.metrics.find(x => x.id === S.tm);
+  return `<p class="meta">Testing day: pick a metric, then enter one value per player. Blank rows are skipped.</p>
+  <div class="bar"><select id="tmx" style="flex:2;margin:0" onchange="S.tm=this.value;draw()">${S.metrics.map(x => `<option value="${x.id}" ${x.id === S.tm ? 'selected' : ''}>${esc(x.name)}${x.unit ? ' (' + esc(x.unit) + ')' : ''}</option>`).join('')}</select>
+  <input id="tdx" type="date" value="${S.td}" onchange="S.td=this.value" style="flex:1;margin:0"></div>
+  ${act.map((p, k) => { const last = S.entries.find(e => e.player_id === p.id && e.metric_id === S.tm);
+    return `<div class="pi" style="grid-template-columns:1fr 100px"><div><b>${p.jersey ? '#' + esc(p.jersey) + ' ' : ''}${esc(p.name)}</b><div class="meta">${last ? 'Last: ' + last.value + ' ' + esc(m?.unit || '') + ' (' + last.recorded_on + ')' : 'No entries yet'}</div></div>
+    <input id="tv${k}" type="number" step="any" inputmode="decimal" placeholder="${esc(m?.unit || '')}"></div>`; }).join('')}
+  <button class="ball" onclick="saveTest()">Save all</button><div id="sm"></div>`;
+}
+async function saveTest() {
+  S.td = $('#tdx').value || todayStr();
+  const rows = []; activePlayers().forEach((p, k) => { const v = parseFloat($('#tv' + k).value); if (!isNaN(v)) rows.push({player_id:p.id, metric_id:S.tm, value:v, recorded_on:S.td}); });
+  if (!rows.length) return sm('Enter at least one value.');
+  const r = await sb.from('stat_entries').insert(rows);
+  if (r.error) return sm('Save failed: ' + r.error.message);
+  await loadAll(); draw(); sm('Saved ' + rows.length + ' entries.');
+}
+function statsMetrics() {
+  return `<p class="meta">A metric is anything you measure. Lower-is-better metrics (running times) pick the smallest value as "best".</p>
+  ${S.metrics.map(m => `<div class="pi" style="grid-template-columns:1fr auto"><div><b>${esc(m.name)}</b><div class="meta">${esc(m.unit || 'no unit')} · ${m.lower_is_better ? 'lower is better' : 'higher is better'}</div></div><button class="danger sm" onclick="delMetric('${m.id}')">Delete</button></div>`).join('')}
+  <h3 style="margin-top:16px">Add a metric</h3>
+  <label>Name<input id="mn" placeholder="e.g. Broad jump"></label><label>Unit<input id="mu" placeholder="e.g. in, sec, mph"></label>
+  <label><input id="ml" type="checkbox" style="width:auto;margin-right:8px">Lower is better</label>
+  <button class="ball" onclick="addMetric()">Add metric</button><div id="sm"></div>`;
+}
+async function addMetric() {
+  const n = $('#mn').value.trim(); if (!n) return sm('Enter a metric name.');
+  const r = await sb.from('metrics').insert({name:n, unit:$('#mu').value.trim() || null, lower_is_better:$('#ml').checked, sort:S.metrics.length + 1});
+  if (r.error) return sm('Save failed: ' + r.error.message);
+  await loadAll(); draw();
+}
+async function delMetric(id) { if (!confirm('Delete this metric and every entry recorded for it?')) return; await sb.from('metrics').delete().eq('id', id); S.tm = ''; await loadAll(); draw(); }
+boot();
+</script>
+</body>
+</html>
