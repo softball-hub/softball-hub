@@ -2,82 +2,93 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Drill Library</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Softball Hub</title>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.109.0/dist/umd/supabase.js"></script>
 <style>
-:root{--ink:#14213d;--chalk:#f2f4f3;--card:#fff;--ball:#d6e84a;--clay:#8a4b2d;--line:#d9dedb;--mute:#5d6672}
-*{box-sizing:border-box}
-body{margin:0;background:var(--chalk);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;padding-bottom:84px}
+:root{--ink:#14213d;--chalk:#f2f4f3;--card:#fff;--ball:#d6e84a;--line:#d9dedb;--mute:#5d6672}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+html,body{max-width:100%;overflow-x:hidden}
+body{margin:0;background:var(--chalk);color:var(--ink);font:16px/1.4 Barlow,system-ui,sans-serif;padding-bottom:calc(70px + env(safe-area-inset-bottom))}
 h1,h2,h3{font-family:"Barlow Condensed",Impact,sans-serif;margin:0;letter-spacing:.2px}
-header{background:var(--ink);color:#fff;padding:18px 16px 14px;position:sticky;top:0;z-index:5}
-header h1{font-size:30px;line-height:1}
-header small{color:#aab4c8}
-main{max-width:860px;margin:0 auto;padding:16px}
-input,select,textarea,button{font:inherit;color:inherit}
-input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;margin:4px 0 12px}
-textarea{min-height:80px}
-label{font-weight:600;font-size:14px}
-button{cursor:pointer;border:0;border-radius:8px;padding:11px 16px;background:var(--ink);color:#fff;font-weight:600}
-button.alt{background:#fff;color:var(--ink);border:1px solid var(--line)}
+header{background:var(--ink);color:#fff;padding:max(8px,env(safe-area-inset-top)) 12px 8px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header h1{font-size:26px;line-height:1;white-space:nowrap}
+#who{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#aab4c8;font-size:13px}
+#mb{background:#223559;padding:4px 12px;font-size:22px;position:relative;line-height:1.2}
+#bd{position:absolute;top:-5px;right:-5px;background:var(--ball);color:var(--ink);border-radius:99px;font-size:12px;padding:0 6px;font-weight:700}
+main{max-width:860px;margin:0 auto;padding:12px;min-width:0}
+input,select,textarea{width:100%;max-width:100%;min-width:0;font:inherit;color:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;margin:4px 0 10px}
+textarea{min-height:76px}
+button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:10px 14px;background:var(--ink);color:#fff;font-weight:600}
+button.alt,.btn{background:#fff;color:var(--ink);border:1px solid var(--line)}
 button.ball{background:var(--ball);color:var(--ink)}
 button.danger{background:#fff;color:#a12626;border:1px solid #e2b8b8}
 button.sm{padding:6px 10px;font-size:14px}
+.btn{display:inline-block;border-radius:8px;padding:10px 14px;font-weight:600;cursor:pointer}
+label{font-weight:600;font-size:14px;display:block}
 :focus-visible{outline:3px solid var(--ball);outline-offset:2px}
-.search{margin:12px 0 0;background:#223559;border:0;color:#fff}
-.search::placeholder{color:#aab4c8}
-.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 12px}
-.chip{white-space:nowrap;background:#fff;border:1px solid var(--line);color:var(--ink);border-radius:99px;padding:7px 14px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px}
+.chip{white-space:nowrap;background:#fff;border:1px solid var(--line);color:var(--ink);border-radius:99px;padding:7px 14px;flex:none}
 .chip.on{background:var(--ink);color:#fff}
-.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.tile{background:var(--ink);color:#fff;border-radius:12px;padding:18px 14px;text-align:left;min-height:96px;display:flex;flex-direction:column;justify-content:space-between}
-.tile h3{font-size:24px}.tile span{color:var(--ball);font-size:14px}
-.row{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px;cursor:pointer;align-items:center}
-.thumb{width:104px;height:66px;border-radius:6px;background:#cfd6d2 center/cover;flex:none}
-.row h3{font-size:21px}.meta{color:var(--mute);font-size:14px}
-.tag{display:inline-block;background:#e8eceb;border-radius:4px;padding:1px 7px;margin:4px 4px 0 0;font-size:13px}
-nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 0 max(6px,env(safe-area-inset-bottom));z-index:6}
-nav button{background:none;color:var(--mute);padding:8px 9px;font-size:15px}nav button.on{color:var(--ink);box-shadow:inset 0 -3px 0 var(--ball)}
-dialog{border:0;border-radius:14px;padding:0;width:min(640px,94vw);max-height:92vh}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--ink);color:#fff;border-radius:12px;padding:14px;text-align:left;min-height:88px;display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.tile h3{font-size:23px}.tile span{color:var(--ball);font-size:14px}
+.row{display:flex;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:8px;cursor:pointer;align-items:center;min-width:0}
+.row>.grow{flex:1;min-width:0}
+.thumb{width:96px;height:60px;border-radius:6px;background:#cfd6d2 center/cover;flex:none}
+.row h3{font-size:20px;overflow-wrap:anywhere}.meta{color:var(--mute);font-size:14px}
+.tag{display:inline-block;background:#e8eceb;border-radius:4px;padding:1px 7px;margin:3px 4px 0 0;font-size:13px}
+.plus{flex:none;width:40px;height:40px;border-radius:50%;padding:0;font-size:24px;line-height:1;background:var(--ball);color:var(--ink)}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:4px 0 max(4px,env(safe-area-inset-bottom));z-index:6}
+nav button{background:none;color:var(--mute);padding:8px 6px;font-size:15px;flex:1}nav button.on{color:var(--ink);box-shadow:inset 0 -3px 0 var(--ball)}
+dialog{border:0;border-radius:14px;padding:0;width:calc(100vw - 20px);max-width:640px;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto;color:var(--ink)}
 dialog::backdrop{background:rgba(10,15,30,.6)}
-.dlg{padding:16px}video{width:100%;border-radius:8px;background:#000;max-height:60vh}
+.dlg{padding:14px}
+video{width:100%;max-height:36vh;max-height:36dvh;border-radius:8px;background:#000}
+.sticky{position:sticky;bottom:0;background:#fff;padding:10px 0 2px;margin-top:8px;border-top:1px solid var(--line)}
 .msg{padding:10px 12px;border-radius:8px;background:#fff5cc;margin:8px 0}
-.pi{display:grid;grid-template-columns:1fr 64px auto;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:8px}
-.pi input{margin:0;padding:7px}.tot{font:700 26px "Barlow Condensed",sans-serif}
-.bar{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.pi{display:grid;grid-template-columns:auto minmax(0,1fr) 62px auto;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:8px}
+.pi input{margin:0;padding:7px}.grip{color:#9aa3ad;font-size:20px;padding:0 4px;letter-spacing:-3px}
+.sortable .pi{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.lift{box-shadow:0 8px 22px rgba(20,33,61,.35);border-color:var(--ink);background:#f7fbd8;transform:scale(1.02)}
+.tot{font:700 26px "Barlow Condensed",sans-serif}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;z-index:20;max-width:90vw}
+.mi{display:block;width:100%;text-align:left;margin-bottom:8px;padding:14px}
+.inl{display:flex;gap:10px;align-items:center}.inl label{margin:0;flex:none}.inl input{margin:0}
 @media print{header,nav,.noprint{display:none!important}body{background:#fff}}
 </style>
 </head>
 <body>
-<header><h1>Drill Library</h1><small id="who"></small><input id="q" class="search" type="search" placeholder="Search drills, skills, tags" oninput="S.q=this.value;S.view='home';draw()"></header>
+<header><h1>Softball Hub</h1><span id="who"></span><button id="mb" aria-label="Menu" onclick="go('menu')">&#9776;<span id="bd" hidden></span></button></header>
 <main id="app"></main>
 <nav id="nav"></nav>
-<dialog id="dlg"></dialog>
+<dialog id="d1"></dialog>
 
 <script>
-// ===== Paste your two Supabase values here (Project Settings > API) =====
-const SUPABASE_URL = 'https://hzpxbtfpxkajbiebolpk.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_v-eQS_NG5X-9YkFoxh9dHA_X12AnVsk';
-// =======================================================================
+// ===== Your two Supabase values (Connect dialog / Project Settings > API Keys) =====
+const SUPABASE_URL = 'PASTE_PROJECT_URL';
+const SUPABASE_KEY = 'PASTE_ANON_PUBLIC_KEY';
+// ==================================================================================
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-const CATS = {
-  'Hitting':['Tee work','Soft toss','Live BP','Bunting','Mechanics'],
-  'Pitching':['Mechanics','Spin & movement','Command','Warm-up'],
-  'Catching':['Blocking','Receiving','Throwing'],
-  'Infield':['Ground balls','Double plays','Footwork','Throwing'],
-  'Outfield':['Fly balls','Tracking','Throwing','Communication'],
-  'Baserunning':['Leads & steals','Sliding','Reads'],
-  'Team defense':['Situations','Cutoffs & relays','Communication'],
-  'Warm-up & conditioning':['Dynamic warm-up','Arm care','Speed & agility']
-};
-const S = {user:null, role:null, drills:[], thumbs:{}, plans:[], players:[], metrics:[], entries:[], view:'home', q:'', cat:'', plan:null, sv:'player', pid:'', tm:'', td:''};
+const S = {user:null, role:null, drills:[], thumbs:{}, plans:[], cats:[], subs:[], players:[], metrics:[], entries:[], users:[], pend:0,
+  view:'home', q:'', cat:'', plan:null, old:false, sv:'player', pid:'', tm:'', sm:'', td:''};
 const $ = s => document.querySelector(s);
+const dlg = $('#d1');
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isAdmin = () => S.role === 'admin';
 const drill = id => S.drills.find(d => d.id === id);
+const player = id => S.players.find(p => p.id === id);
+const todayStr = () => new Date().toLocaleDateString('en-CA');
 const thumbStyle = d => S.thumbs[d.thumb_path] ? `style="background-image:url('${S.thumbs[d.thumb_path]}')"` : '';
+const sm = t => { const e = $('#sm'); if (e) e.innerHTML = `<div class="msg">${esc(t)}</div>`; };
+const toast = t => { const e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.appendChild(e); setTimeout(() => e.remove(), 2600); };
+const modal = h => { dlg.innerHTML = `<div class="dlg">${h}</div>`; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; };
+let lastDrag = 0;
 
+// ---------- load ----------
 async function boot() {
   const {data:{session}} = await sb.auth.getSession();
   S.user = session?.user || null;
@@ -85,121 +96,276 @@ async function boot() {
   draw();
 }
 sb.auth.onAuthStateChange((ev, session) => { if (ev === 'SIGNED_IN' && !S.user) { S.user = session.user; loadAll().then(draw); } });
-
 async function loadAll() {
   const p = await sb.from('profiles').select('role').eq('id', S.user.id).single();
   S.role = p.data?.role || 'pending';
   if (S.role === 'pending') return;
-  const d = await sb.from('drills').select('*').order('created_at', {ascending:false});
-  S.drills = d.data || [];
+  const [d, c, s, pl] = await Promise.all([
+    sb.from('drills').select('*').order('created_at', {ascending:false}),
+    sb.from('categories').select('*').order('sort'),
+    sb.from('subcategories').select('*').order('sort'),
+    sb.from('plans').select('*')]);
+  S.drills = d.data || []; S.cats = c.data || []; S.subs = s.data || []; S.plans = pl.data || [];
   const paths = S.drills.map(x => x.thumb_path).filter(Boolean);
   S.thumbs = {};
   if (paths.length) {
     const t = await sb.storage.from('drills').createSignedUrls(paths, 3600);
     (t.data || []).forEach(x => { if (x.signedUrl) S.thumbs[x.path] = x.signedUrl; });
   }
-  const pl = await sb.from('plans').select('*').order('created_at', {ascending:false});
-  S.plans = pl.data || [];
   if (isAdmin()) {
-    const [a, b, c] = await Promise.all([
+    const [a, b, e, pc] = await Promise.all([
       sb.from('players').select('*').order('name'),
       sb.from('metrics').select('*').order('sort'),
-      sb.from('stat_entries').select('*').order('recorded_on', {ascending:false})]);
-    S.players = a.data || []; S.metrics = b.data || []; S.entries = c.data || [];
+      sb.from('stat_entries').select('*').order('recorded_on', {ascending:false}),
+      sb.from('profiles').select('id', {count:'exact', head:true}).eq('role', 'pending')]);
+    S.players = a.data || []; S.metrics = b.data || []; S.entries = e.data || []; S.pend = pc.count || 0;
   }
 }
+const catNames = () => S.cats.map(c => c.name);
+const subsFor = name => { const c = S.cats.find(x => x.name === name); return c ? S.subs.filter(s => s.category_id === c.id).map(s => s.name) : []; };
+const catOpts = cur => S.cats.map(c => `<option ${c.name === cur ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+function subsInto(cid, sid, cur) { $('#' + sid).innerHTML = '<option value="">None</option>' + subsFor($('#' + cid).value).map(x => `<option ${x === cur ? 'selected' : ''}>${esc(x)}</option>`).join(''); }
 
+// ---------- shell ----------
 function draw() {
-  $('#who').textContent = S.user ? S.user.email + (S.role ? ' · ' + S.role : '') : 'Private coaching library';
-  $('#q').style.display = S.user && S.role !== 'pending' && S.view === 'home' ? '' : 'none';
+  $('#who').textContent = S.user ? S.user.email : '';
+  const bd = $('#bd'); bd.hidden = !(isAdmin() && S.pend); bd.textContent = S.pend;
+  $('#mb').style.display = S.user && S.role !== 'pending' ? '' : 'none';
   if (!S.user) { $('#nav').innerHTML = ''; return $('#app').innerHTML = authView(); }
-  if (S.role === 'pending') { $('#nav').innerHTML = ''; return $('#app').innerHTML = `<div class="msg">Your account is waiting for approval. Ask the coach to approve it, then <a href="#" onclick="location.reload()">refresh</a>.</div><button class="alt" onclick="signOut()">Sign out</button>`; }
-  const tabs = [['home','Library'], ...(isAdmin() ? [['add','Add drill']] : []), ['plans','Plans'], ...(isAdmin() ? [['players','Players'],['stats','Stats']] : []), ['out','Sign out']];
-  $('#nav').innerHTML = tabs.map(([v,l]) => `<button class="${S.view===v?'on':''}" onclick="${v==='out'?'signOut()':`go('${v}')`}">${l}</button>`).join('');
-  $('#app').innerHTML = {home:homeView, add:addView, plans:plansView, plan:planEditor, players:playersView, stats:statsView}[S.view]();
+  if (S.role === 'pending') { $('#nav').innerHTML = ''; return $('#app').innerHTML = `<div class="msg">Your account is waiting for approval. Ask the coach to approve it, then <a href="#" onclick="location.reload();return false">refresh</a>.</div><button class="alt" onclick="signOut()">Sign out</button>`; }
+  const tabs = [['home','Library'], ...(isAdmin() ? [['add','Add drill']] : []), ['plans','Plans'], ...(isAdmin() ? [['players','Players'],['stats','Stats']] : [])];
+  const main = {home:'home', add:'add', plans:'plans', plan:'plans', players:'players', stats:'stats'}[S.view];
+  $('#nav').innerHTML = tabs.map(([v, l]) => `<button class="${main === v ? 'on' : ''}" onclick="go('${v}')">${l}</button>`).join('');
+  $('#app').innerHTML = {home:homeView, add:addView, plans:plansView, plan:planEditor, players:playersView, stats:statsView, menu:menuView, cats:catsView, mstat:mstatView, users:usersView}[S.view]();
+  if (S.view === 'plan') sortable($('#pl'), order => { sync(); S.plan.items = order.map(k => S.plan.items[+k]); draw(); });
+  if (S.view === 'cats') sortable($('#cl'), async order => { await Promise.all(order.map((id, i) => sb.from('categories').update({sort:i + 1}).eq('id', id))); await loadAll(); draw(); });
 }
-function go(v) { S.view = v; if (v === 'home') { S.q = ''; S.cat = ''; $('#q').value = ''; } draw(); scrollTo(0,0); }
+async function go(v) {
+  if (v === 'users') { const r = await sb.from('profiles').select('*').order('email'); S.users = r.data || []; }
+  if (v === 'home') { S.q = ''; S.cat = ''; }
+  S.view = v; draw(); scrollTo(0, 0);
+}
+
+// ---------- drag to reorder (press and hold) ----------
+function sortable(box, onDrop) {
+  if (!box) return;
+  let t = 0, el = null, drag = false, sx = 0, sy = 0;
+  const pt = e => e.touches ? e.touches[0] : e;
+  const start = e => {
+    const it = e.target.closest('[data-k]');
+    if (!it || !box.contains(it) || e.target.closest('input,select,textarea,button')) return;
+    const p = pt(e); sx = p.clientX; sy = p.clientY; el = it;
+    t = setTimeout(() => { drag = true; el.classList.add('lift'); navigator.vibrate && navigator.vibrate(15); }, 380);
+  };
+  const move = e => {
+    const p = pt(e);
+    if (!drag) { if (t && (Math.abs(p.clientX - sx) > 8 || Math.abs(p.clientY - sy) > 8)) { clearTimeout(t); t = 0; } return; }
+    e.preventDefault();
+    const y = p.clientY;
+    for (const s of [...box.children]) {
+      if (s === el) continue;
+      const r = s.getBoundingClientRect();
+      if (y > r.top && y < r.bottom) { box.insertBefore(el, (el.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING) ? s.nextSibling : s); break; }
+    }
+    if (y > innerHeight - 70) scrollBy(0, 12); else if (y < 90) scrollBy(0, -12);
+  };
+  const end = () => {
+    clearTimeout(t); t = 0;
+    if (drag) { drag = false; el.classList.remove('lift'); lastDrag = Date.now(); onDrop([...box.children].map(c => c.dataset.k)); }
+  };
+  box.addEventListener('touchstart', start, {passive:true});
+  box.addEventListener('touchmove', move, {passive:false});
+  box.addEventListener('touchend', end); box.addEventListener('touchcancel', end);
+  box.addEventListener('mousedown', start); box.addEventListener('mousemove', move); box.addEventListener('mouseup', end); box.addEventListener('mouseleave', end);
+}
+const clickOk = () => Date.now() - lastDrag > 500;
 
 // ---------- sign in ----------
 function authView() {
   return `<h2>Sign in</h2><p class="meta">Private library. New accounts need the coach's approval.</p>
   <label>Email<input id="em" type="email" autocomplete="email"></label>
   <label>Password<input id="pw" type="password" autocomplete="current-password"></label>
-  <div class="bar"><button onclick="signIn()">Sign in</button><button class="alt" onclick="signUp()">Create account</button></div><div id="am"></div>`;
+  <div class="bar"><button onclick="signIn()">Sign in</button><button class="alt" onclick="signUp()">Create account</button></div><div id="sm"></div>`;
 }
-const am = t => $('#am').innerHTML = `<div class="msg">${esc(t)}</div>`;
-async function signIn() { const r = await sb.auth.signInWithPassword({email:$('#em').value, password:$('#pw').value}); if (r.error) am(r.error.message); }
-async function signUp() {
-  const r = await sb.auth.signUp({email:$('#em').value, password:$('#pw').value});
-  if (r.error) return am(r.error.message);
-  am('Account created. Check your email to confirm it if asked, then sign in.');
-}
+async function signIn() { const r = await sb.auth.signInWithPassword({email:$('#em').value, password:$('#pw').value}); if (r.error) sm(r.error.message); }
+async function signUp() { const r = await sb.auth.signUp({email:$('#em').value, password:$('#pw').value}); if (r.error) return sm(r.error.message); sm('Account created. Check your email to confirm it if asked, then sign in.'); }
 async function signOut() { await sb.auth.signOut(); location.reload(); }
+
+// ---------- menu ----------
+function menuView() {
+  const b = (v, l, x) => `<button class="alt mi" onclick="go('${v}')">${l}${x || ''}</button>`;
+  return `<h2 style="margin-bottom:10px">Menu</h2>` + (isAdmin() ? b('cats', 'Categories and subcategories') + b('mstat', 'Stats setup (add or edit stats)') +
+    b('users', 'Approve and manage users', S.pend ? ` <b style="background:var(--ball);border-radius:99px;padding:1px 8px;margin-left:6px">${S.pend} waiting</b>` : '') : '') +
+    `<button class="danger mi" onclick="signOut()">Sign out</button>`;
+}
+const back = (to, title) => `<div class="bar"><button class="alt sm" onclick="go('${to}')">Back</button><h2 style="flex:1">${title}</h2></div>`;
+
+// ---------- categories ----------
+function catsView() {
+  return back('menu', 'Categories') + `<p class="meta">Press and hold a category, then drag it to change the order in the Library.</p>
+  <div id="cl" class="sortable">${S.cats.map(c => `<div class="pi" data-k="${c.id}" style="grid-template-columns:auto minmax(0,1fr) auto"><span class="grip">&#8942;&#8942;</span>
+    <div><b>${esc(c.name)}</b><div class="meta">${esc(subsFor(c.name).join(', ') || 'No subcategories')}</div></div><button class="alt sm" onclick="if(clickOk())editCat('${c.id}')">Edit</button></div>`).join('')}</div>
+  <h3 style="margin-top:14px">Add a category</h3><div class="bar"><input id="nc" placeholder="e.g. Mental game" style="flex:1;margin:0"><button class="ball" onclick="addCat()">Add</button></div><div id="sm"></div>`;
+}
+async function addCat() {
+  const n = $('#nc').value.trim(); if (!n) return sm('Enter a category name.');
+  const r = await sb.from('categories').insert({name:n, sort:S.cats.length + 1}); if (r.error) return sm(r.error.message);
+  await loadAll(); draw();
+}
+function editCat(id) {
+  const c = S.cats.find(x => x.id === id), subs = S.subs.filter(s => s.category_id === id);
+  modal(`<h2>Edit category</h2><label>Name<input id="cn" value="${esc(c.name)}"></label>
+  <div class="bar"><button onclick="renameCat('${id}')">Save name</button><button class="danger" onclick="delCat('${id}')">Delete category</button></div>
+  <h3 style="margin-top:12px">Subcategories</h3>
+  ${subs.map(s => `<div class="bar"><input id="s${s.id}" value="${esc(s.name)}" style="flex:1;margin:0"><button class="alt sm" onclick="renameSub('${id}','${s.id}')">Save</button><button class="danger sm" onclick="delSub('${id}','${s.id}')">X</button></div>`).join('') || '<p class="meta">None yet.</p>'}
+  <div class="bar"><input id="ns" placeholder="New subcategory" style="flex:1;margin:0"><button class="ball" onclick="addSub('${id}')">Add</button></div><div id="sm"></div>
+  <div class="sticky"><button class="alt" onclick="dlg.close()">Done</button></div>`);
+}
+async function refreshCat(id) { await loadAll(); draw(); if (id) editCat(id); }
+async function renameCat(id) {
+  const c = S.cats.find(x => x.id === id), n = $('#cn').value.trim(); if (!n || n === c.name) return;
+  const r = await sb.from('categories').update({name:n}).eq('id', id); if (r.error) return sm(r.error.message);
+  await sb.from('drills').update({category:n}).eq('category', c.name); refreshCat(id);
+}
+async function delCat(id) {
+  const c = S.cats.find(x => x.id === id), n = S.drills.filter(d => d.category === c.name).length;
+  if (n) return sm(`${n} drill(s) use this category. Move them to another category first.`);
+  if (!confirm(`Delete "${c.name}" and its subcategories?`)) return;
+  await sb.from('categories').delete().eq('id', id); dlg.close(); refreshCat();
+}
+async function addSub(cid) {
+  const n = $('#ns').value.trim(); if (!n) return sm('Enter a name.');
+  const r = await sb.from('subcategories').insert({category_id:cid, name:n, sort:S.subs.filter(s => s.category_id === cid).length + 1}); if (r.error) return sm(r.error.message);
+  refreshCat(cid);
+}
+async function renameSub(cid, sid) {
+  const s = S.subs.find(x => x.id === sid), c = S.cats.find(x => x.id === cid), n = $('#s' + sid).value.trim(); if (!n || n === s.name) return;
+  await sb.from('subcategories').update({name:n}).eq('id', sid);
+  await sb.from('drills').update({subcategory:n}).eq('category', c.name).eq('subcategory', s.name); refreshCat(cid);
+}
+async function delSub(cid, sid) {
+  const s = S.subs.find(x => x.id === sid), c = S.cats.find(x => x.id === cid), n = S.drills.filter(d => d.category === c.name && d.subcategory === s.name).length;
+  if (n && !confirm(`${n} drill(s) use "${s.name}". They will keep the text but lose the subcategory choice. Delete anyway?`)) return;
+  await sb.from('subcategories').delete().eq('id', sid); refreshCat(cid);
+}
+
+// ---------- users ----------
+function usersView() {
+  const list = S.users.slice().sort((a, b) => (a.role === 'pending' ? 0 : 1) - (b.role === 'pending' ? 0 : 1) || a.email.localeCompare(b.email));
+  return back('menu', 'Users') + `<p class="meta">Pending: can sign in but see nothing. Viewer: can watch drills and make own plans. Admin: full access.</p>` +
+    list.map(u => `<div class="pi" style="grid-template-columns:minmax(0,1fr) 120px"><div><b style="overflow-wrap:anywhere">${esc(u.email)}</b>${u.role === 'pending' ? '<div class="meta">Waiting for approval</div>' : ''}</div>
+    ${u.id === S.user.id ? '<span class="meta">You</span>' : `<select onchange="setRole('${u.id}',this.value)" style="margin:0">${['pending','viewer','admin'].map(r => `<option ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select>`}</div>`).join('');
+}
+async function setRole(id, role) {
+  if (role === 'admin' && !confirm('Admins can change and delete everything, including players and stats. Make this person an admin?')) return go('users');
+  const r = await sb.from('profiles').update({role}).eq('id', id); if (r.error) return toast(r.error.message);
+  await loadAll(); await go('users'); toast('Updated');
+}
 
 // ---------- library ----------
 function filtered() {
   const q = S.q.trim().toLowerCase();
-  return S.drills.filter(d => (!S.cat || d.category === S.cat) &&
-    (!q || [d.title, d.category, d.subcategory, d.notes, (d.tags||[]).join(' ')].join(' ').toLowerCase().includes(q)));
+  return S.drills.filter(d => (!S.cat || d.category === S.cat) && (!q || [d.title, d.category, d.subcategory, d.notes, (d.tags || []).join(' ')].join(' ').toLowerCase().includes(q)));
 }
 function homeView() {
-  const browsing = S.q || S.cat;
-  const chips = `<div class="chips"><button class="chip ${S.cat?'':'on'}" onclick="S.cat='';draw()">All</button>` +
-    Object.keys(CATS).map(c => `<button class="chip ${S.cat===c?'on':''}" onclick="S.cat='${c}';draw()">${esc(c)}</button>`).join('') + '</div>';
   if (!S.drills.length) return `<div class="msg">No drills yet.${isAdmin() ? ' Tap "Add drill" to upload the first one.' : ''}</div>`;
-  if (!browsing) {
-    const tiles = Object.keys(CATS).map(c => `<button class="tile" onclick="S.cat='${c}';draw()"><h3>${esc(c)}</h3><span>${S.drills.filter(d=>d.category===c).length} drills</span></button>`).join('');
-    return `<h2>Browse by category</h2><div class="tiles" style="margin:10px 0 22px">${tiles}</div><h2 style="margin-bottom:10px">Recently added</h2>${S.drills.slice(0,6).map(card).join('')}`;
+  return `<input id="q" type="search" placeholder="Search drills, skills, tags" value="${esc(S.q)}" oninput="S.q=this.value;$('#hl').innerHTML=homeList()" style="margin-top:0"><div id="hl">${homeList()}</div>`;
+}
+function homeList() {
+  if (!(S.q || S.cat)) {
+    const tiles = S.cats.map((c, i) => `<button class="tile" onclick="setCat(${i})"><h3>${esc(c.name)}</h3><span>${S.drills.filter(d => d.category === c.name).length} drills</span></button>`).join('');
+    return `<h2>Browse by category</h2><div class="tiles" style="margin:8px 0 18px">${tiles}</div><h2 style="margin-bottom:8px">Recently added</h2>${S.drills.slice(0, 6).map(card).join('')}`;
   }
+  const chips = `<div class="chips"><button class="chip ${S.cat ? '' : 'on'}" onclick="setCat(-1)">All</button>${S.cats.map((c, i) => `<button class="chip ${S.cat === c.name ? 'on' : ''}" onclick="setCat(${i})">${esc(c.name)}</button>`).join('')}</div>`;
   const list = filtered();
   return chips + (list.length ? list.map(card).join('') : '<div class="msg">No drills match. Try fewer words or another category.</div>');
 }
-const card = d => `<div class="row" onclick="openDrill('${d.id}')"><div class="thumb" ${thumbStyle(d)}></div><div><h3>${esc(d.title)}</h3><div class="meta">${esc(d.category)}${d.subcategory ? ' / ' + esc(d.subcategory) : ''}</div>${(d.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div></div>`;
+function setCat(i) { S.cat = i < 0 ? '' : S.cats[i].name; $('#hl').innerHTML = homeList(); scrollTo(0, 0); }
+const card = d => `<div class="row" onclick="openDrill('${d.id}')"><div class="thumb" ${thumbStyle(d)}></div><div class="grow"><h3>${esc(d.title)}</h3><div class="meta">${esc(d.category)}${d.subcategory ? ' / ' + esc(d.subcategory) : ''}</div>${(d.tags || []).slice(0, 4).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+  <button class="plus" aria-label="Add to plan" onclick="event.stopPropagation();addPicker('${d.id}')">+</button></div>`;
 
 async function openDrill(id) {
-  const d = drill(id), dlg = $('#dlg');
-  const v = await sb.storage.from('drills').createSignedUrl(d.video_path, 3600);
-  dlg.innerHTML = `<div class="dlg"><video src="${v.data?.signedUrl || ''}" controls playsinline></video>
-  <h2 style="margin-top:10px">${esc(d.title)}</h2><div class="meta">${esc(d.category)}${d.subcategory ? ' / ' + esc(d.subcategory) : ''}</div>
-  ${(d.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}
-  <p style="white-space:pre-wrap">${esc(d.notes)}</p>
+  const d = drill(id), v = await sb.storage.from('drills').createSignedUrl(d.video_path, 3600);
+  modal(`<video src="${v.data?.signedUrl || ''}" controls playsinline></video>
+  <h2 style="margin-top:8px">${esc(d.title)}</h2><div class="meta">${esc(d.category)}${d.subcategory ? ' / ' + esc(d.subcategory) : ''}</div>
+  ${(d.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join('')}
+  <p style="white-space:pre-wrap;margin:8px 0">${esc(d.notes)}</p>
   ${d.source_url ? `<p class="meta">Source: <a href="${esc(d.source_url)}" target="_blank" rel="noopener">original link</a></p>` : ''}
-  <div class="bar">${S.plans.length ? `<select id="pp" style="width:auto;margin:0">${S.plans.map(p=>`<option value="${p.id}">${esc(p.title)}</option>`).join('')}</select><button class="ball" onclick="addToPlan('${d.id}')">Add to plan</button>` : '<span class="meta">Create a plan to add drills to it.</span>'}
-  <button class="alt" onclick="dlg.close()">Close</button>${isAdmin() ? `<button class="danger" onclick="delDrill('${d.id}')">Delete</button>` : ''}</div></div>`;
-  dlg.showModal();
-  dlg.onclose = () => dlg.querySelector('video')?.pause();
+  <div class="sticky bar"><button class="ball" onclick="addPicker('${id}')">Add to plan</button>${isAdmin() ? `<button class="alt" onclick="editDrill('${id}')">Edit</button>` : ''}<button class="alt" onclick="dlg.close()">Close</button></div>`);
+  dlg.onclose = () => { const x = dlg.querySelector('video'); if (x) x.pause(); };
+}
+
+// ---------- edit drill (admin) ----------
+async function editDrill(id) {
+  const d = drill(id), v = await sb.storage.from('drills').createSignedUrl(d.video_path, 3600);
+  modal(`<h2>Edit drill</h2>
+  <label>Title<input id="et" value="${esc(d.title)}"></label>
+  <label>Category<select id="ec" onchange="subsInto('ec','es')">${catOpts(d.category)}</select></label>
+  <label>Subcategory<select id="es"></select></label>
+  <label>Tags (comma separated)<input id="eg" value="${esc((d.tags || []).join(', '))}"></label>
+  <label>Coaching notes<textarea id="en">${esc(d.notes)}</textarea></label>
+  <label>Original Facebook link<input id="eu" value="${esc(d.source_url)}"></label>
+  <h3>Thumbnail</h3><p class="meta">Pause the video on the frame you want and tap "Use this frame", or choose a photo.</p>
+  <video id="ev1" src="${v.data?.signedUrl || ''}" crossorigin="anonymous" controls playsinline></video>
+  <div class="bar"><button class="alt" onclick="frameThumb('${id}')">Use this frame</button><label class="btn">Choose photo<input type="file" accept="image/*" hidden onchange="photoThumb('${id}',this.files[0])"></label></div><div id="sm"></div>
+  <div class="sticky bar"><button onclick="saveEdit('${id}')">Save</button><button class="alt" onclick="dlg.close()">Cancel</button><button class="danger" onclick="delDrill('${id}')">Delete</button></div>`);
+  subsInto('ec', 'es', d.subcategory);
+}
+async function saveEdit(id) {
+  const title = $('#et').value.trim(); if (!title) return sm('Enter a title.');
+  const r = await sb.from('drills').update({title, category:$('#ec').value, subcategory:$('#es').value || null, tags:$('#eg').value.split(',').map(x => x.trim()).filter(Boolean), notes:$('#en').value, source_url:$('#eu').value || null}).eq('id', id);
+  if (r.error) return sm('Save failed: ' + r.error.message);
+  dlg.close(); await loadAll(); draw(); toast('Drill updated');
+}
+async function setThumb(id, blob) {
+  const d = drill(id), tp = `thumbs/${id}-${Date.now()}.jpg`;
+  const u = await sb.storage.from('drills').upload(tp, blob, {contentType:'image/jpeg'}); if (u.error) return sm(u.error.message);
+  await sb.from('drills').update({thumb_path:tp}).eq('id', id);
+  if (d.thumb_path) await sb.storage.from('drills').remove([d.thumb_path]);
+  await loadAll(); draw(); toast('Thumbnail updated');
+}
+async function frameThumb(id) {
+  const v = $('#ev1');
+  try {
+    const c = document.createElement('canvas'); c.width = 480; c.height = Math.round(480 * v.videoHeight / v.videoWidth) || 270;
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .8)); if (!b) throw 0; await setThumb(id, b);
+  } catch (e) { sm('Could not grab that frame. Use "Choose photo" instead.'); }
+}
+function photoThumb(id, f) {
+  if (!f) return;
+  const im = new Image();
+  im.onload = async () => { const c = document.createElement('canvas'); c.width = 480; c.height = Math.round(480 * im.height / im.width); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .8)); URL.revokeObjectURL(im.src); setThumb(id, b); };
+  im.onerror = () => sm('Could not read that photo.'); im.src = URL.createObjectURL(f);
 }
 async function delDrill(id) {
   if (!confirm('Delete this drill and its video?')) return;
   const d = drill(id);
   await sb.storage.from('drills').remove([d.video_path, d.thumb_path].filter(Boolean));
-  await sb.from('drills').delete().eq('id', id);
-  dlg.close(); await loadAll(); draw();
+  await sb.from('drills').delete().eq('id', id); dlg.close(); await loadAll(); draw();
 }
 
 // ---------- add drill (admin) ----------
 function addView() {
+  if (!S.cats.length) return '<div class="msg">Add a category first: Menu, then Categories.</div>';
+  setTimeout(() => subsInto('c', 's'));
   return `<h2>Add a drill</h2>
   <label>Video file<input id="f" type="file" accept="video/*"></label>
   <label>Title<input id="t" placeholder="e.g. One-knee tee drill"></label>
-  <label>Category<select id="c" onchange="subs()">${Object.keys(CATS).map(c=>`<option>${esc(c)}</option>`).join('')}</select></label>
+  <label>Category<select id="c" onchange="subsInto('c','s')">${catOpts()}</select></label>
   <label>Subcategory<select id="s"></select></label>
   <label>Tags (comma separated)<input id="g" placeholder="hips, rotation, 10U"></label>
   <label>Coaching notes<textarea id="n" placeholder="What does this drill teach? Key cues?"></textarea></label>
   <label>Original Facebook link (optional)<input id="u" type="url"></label>
-  <button class="ball" onclick="saveDrill()">Save to library</button><div id="sm"></div>${setTimeout(subs)&&''}`;
+  <button class="ball" onclick="saveDrill()">Save to library</button><div id="sm"></div>`;
 }
-function subs() { const c = $('#c').value; $('#s').innerHTML = '<option value="">None</option>' + CATS[c].map(x => `<option>${esc(x)}</option>`).join(''); }
-const sm = t => $('#sm').innerHTML = `<div class="msg">${esc(t)}</div>`;
 function makeThumb(file) {
   return new Promise(res => {
-    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto';
-    v.src = URL.createObjectURL(file);
+    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = URL.createObjectURL(file);
     v.onloadeddata = () => { v.currentTime = Math.min(1, (v.duration || 2) / 2); };
-    v.onseeked = () => {
-      const c = document.createElement('canvas'); c.width = 480; c.height = Math.round(480 * v.videoHeight / v.videoWidth) || 270;
-      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); c.toBlob(res, 'image/jpeg', .75); URL.revokeObjectURL(v.src);
-    };
+    v.onseeked = () => { const c = document.createElement('canvas'); c.width = 480; c.height = Math.round(480 * v.videoHeight / v.videoWidth) || 270;
+      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); c.toBlob(res, 'image/jpeg', .75); URL.revokeObjectURL(v.src); };
     v.onerror = () => res(null); setTimeout(() => res(null), 8000);
   });
 }
@@ -209,99 +375,121 @@ async function saveDrill() {
   if (f.size > 50 * 1024 * 1024) return sm('That video is over 50 MB, the free storage limit per file. Shrink it first, then try again.');
   sm('Uploading video...');
   const id = crypto.randomUUID(), ext = (f.name.split('.').pop() || 'mp4').toLowerCase(), vp = `videos/${id}.${ext}`;
-  const up = await sb.storage.from('drills').upload(vp, f, {contentType: f.type || 'video/mp4'});
+  const up = await sb.storage.from('drills').upload(vp, f, {contentType:f.type || 'video/mp4'});
   if (up.error) return sm('Upload failed: ' + up.error.message);
   let tp = null;
   try { const b = await makeThumb(f); if (b) { tp = `thumbs/${id}.jpg`; const r = await sb.storage.from('drills').upload(tp, b, {contentType:'image/jpeg'}); if (r.error) tp = null; } } catch (e) {}
-  const ins = await sb.from('drills').insert({title, category:$('#c').value, subcategory:$('#s').value || null,
-    tags:$('#g').value.split(',').map(x => x.trim()).filter(Boolean), notes:$('#n').value, source_url:$('#u').value || null, video_path:vp, thumb_path:tp});
+  const ins = await sb.from('drills').insert({title, category:$('#c').value, subcategory:$('#s').value || null, tags:$('#g').value.split(',').map(x => x.trim()).filter(Boolean), notes:$('#n').value, source_url:$('#u').value || null, video_path:vp, thumb_path:tp});
   if (ins.error) return sm('Save failed: ' + ins.error.message);
   await loadAll(); S.view = 'add'; draw(); sm('Saved "' + title + '". Add another or go to Library.');
 }
 
-// ---------- practice plans ----------
+// ---------- plans ----------
+const upcoming = () => S.plans.filter(p => (p.plan_date || '9999') >= todayStr()).sort((a, b) => (a.plan_date || '9999').localeCompare(b.plan_date || '9999'));
+const past = () => S.plans.filter(p => (p.plan_date || '9999') < todayStr()).sort((a, b) => b.plan_date.localeCompare(a.plan_date));
+const planRow = p => { const m = (p.items || []).reduce((a, i) => a + (+i.minutes || 0), 0);
+  return `<div class="row" onclick="editPlan('${p.id}')"><div class="grow"><h3>${esc(p.title)}</h3><div class="meta">${p.plan_date || 'No date'} &middot; ${(p.items || []).length} drills &middot; ${m} min</div></div><button class="alt sm" onclick="event.stopPropagation();dupPlan('${p.id}')">Duplicate as New</button></div>`; };
 function plansView() {
+  const up = upcoming(), old = past();
   return `<div class="bar"><h2 style="flex:1">Practice plans</h2><button class="ball" onclick="newPlan()">New plan</button></div>` +
-    (S.plans.length ? S.plans.map(p => {
-      const m = (p.items||[]).reduce((a,i) => a + (+i.minutes||0), 0);
-      return `<div class="row" onclick="editPlan('${p.id}')"><div><h3>${esc(p.title)}</h3><div class="meta">${p.plan_date || 'No date'} · ${(p.items||[]).length} drills · ${m} min</div></div></div>`;
-    }).join('') : '<div class="msg">No plans yet. Tap "New plan", then add drills from the plan or from any drill.</div>');
+    (up.length ? up.map(planRow).join('') : '<div class="msg">No upcoming plans. Tap "New plan" to start one.</div>') +
+    (old.length ? `<button class="alt" onclick="S.old=!S.old;draw()" style="margin:6px 0 10px">${S.old ? 'Hide old plans' : 'Show old plans'}</button>${S.old ? old.map(planRow).join('') : ''}` : '');
 }
-function newPlan() { S.plan = {title:'', plan_date:new Date().toISOString().slice(0,10), notes:'', items:[]}; S.view = 'plan'; draw(); }
-function editPlan(id) { S.plan = JSON.parse(JSON.stringify(S.plans.find(p => p.id === id))); S.view = 'plan'; draw(); }
-function sync() { const p = S.plan; p.title = $('#pt').value; p.plan_date = $('#pd').value || null; p.notes = $('#pn').value; p.items.forEach((i, k) => { i.minutes = +$('#m' + k).value || 0; i.note = $('#o' + k).value; }); }
+function newPlan() { S.plan = {title:'', plan_date:todayStr(), notes:'', items:[]}; S.view = 'plan'; draw(); scrollTo(0, 0); }
+function editPlan(id) { S.plan = JSON.parse(JSON.stringify(S.plans.find(p => p.id === id))); S.view = 'plan'; draw(); scrollTo(0, 0); }
+function dupPlan(id) {
+  if (!id) sync();
+  const src = id ? S.plans.find(p => p.id === id) : S.plan;
+  S.plan = {title:'Copy of ' + src.title, plan_date:todayStr(), notes:src.notes || '', items:JSON.parse(JSON.stringify(src.items || []))};
+  S.view = 'plan'; draw(); scrollTo(0, 0); toast('Copy ready. Set the name and date, then save.');
+}
+function sync() { const p = S.plan; if (!$('#pt')) return; p.title = $('#pt').value; p.plan_date = $('#pd').value || null; p.notes = $('#pn').value; p.items.forEach((i, k) => { const m = $('#m' + k); if (m) i.minutes = +m.value || 0; }); }
 function planEditor() {
-  const p = S.plan, total = p.items.reduce((a,i) => a + (+i.minutes||0), 0);
-  return `<div class="bar noprint"><button class="alt sm" onclick="go('plans')">Back</button></div>
-  <label>Plan name<input id="pt" value="${esc(p.title)}" placeholder="e.g. Tuesday infield focus"></label>
-  <label>Date<input id="pd" type="date" value="${p.plan_date || ''}"></label>
-  ${p.items.map((i, k) => { const d = drill(i.drill_id); return `<div class="pi"><div><b>${k+1}. ${esc(d?.title || 'Removed drill')}</b><input id="o${k}" value="${esc(i.note||'')}" placeholder="Note for this drill" style="margin-top:6px"></div>
-    <input id="m${k}" type="number" min="0" value="${i.minutes||10}" aria-label="Minutes"><div class="noprint"><button class="alt sm" onclick="mv(${k},-1)">Up</button> <button class="alt sm" onclick="mv(${k},1)">Down</button> <button class="danger sm" onclick="rm(${k})">X</button></div></div>`; }).join('') || '<div class="msg">No drills yet. Pick one below.</div>'}
+  const p = S.plan, total = p.items.reduce((a, i) => a + (+i.minutes || 0), 0);
+  return `<div class="bar noprint" style="flex-wrap:nowrap"><button class="alt sm" onclick="go('plans')">Back</button><input id="pt" value="${esc(p.title)}" placeholder="Plan name" style="margin:0;flex:1"></div>
+  <div class="inl" style="margin:6px 0 10px"><label for="pd">Date</label><input id="pd" type="date" value="${p.plan_date || ''}" style="flex:1"></div>
+  <p class="meta noprint" style="margin:0 0 6px">Tap a drill to open it. Press and hold a drill, then drag to reorder.</p>
+  <div id="pl" class="sortable">${p.items.map((i, k) => { const d = drill(i.drill_id);
+    return `<div class="pi" data-k="${k}"><span class="grip">&#8942;&#8942;</span><div onclick="if(clickOk())openPlanDrill(${k})" style="min-width:0"><b style="overflow-wrap:anywhere">${k + 1}. ${esc(d?.title || 'Removed drill')}</b>${i.note ? `<div class="meta">${esc(i.note)}</div>` : ''}</div>
+    <input id="m${k}" type="number" min="0" value="${i.minutes || 10}" aria-label="Minutes"><button class="danger sm noprint" onclick="rmItem(${k})">X</button></div>`; }).join('') || '<div class="msg">No drills yet. Add one below or tap + in the Library.</div>'}</div>
   <div class="tot">Total: ${total} min</div>
-  <div class="bar noprint"><select id="ad" style="flex:1;margin:0"><option value="">Add a drill...</option>${S.drills.slice().sort((a,b)=>a.category.localeCompare(b.category)).map(d=>`<option value="${d.id}">${esc(d.category)}: ${esc(d.title)}</option>`).join('')}</select><button class="ball" onclick="addDrillToPlan()">Add</button></div>
-  <label>Plan notes<textarea id="pn">${esc(p.notes||'')}</textarea></label>
-  <div class="bar noprint"><button onclick="savePlan()">Save plan</button><button class="alt" onclick="sync();window.print()">Print</button>${p.id ? '<button class="danger" onclick="delPlan()">Delete</button>' : ''}</div><div id="sm"></div>`;
+  <div class="bar noprint"><select id="ad" style="flex:1;margin:0"><option value="">Add a drill...</option>${S.drills.slice().sort((a, b) => a.category.localeCompare(b.category)).map(d => `<option value="${d.id}">${esc(d.category)}: ${esc(d.title)}</option>`).join('')}</select><button class="ball" onclick="addDrillToPlan()">Add</button></div>
+  <label>Plan notes<textarea id="pn">${esc(p.notes || '')}</textarea></label>
+  <div class="bar noprint"><button onclick="savePlan()">Save plan</button>${p.id ? '<button class="alt" onclick="dupPlan()">Duplicate as New</button>' : ''}<button class="alt" onclick="sync();window.print()">Print</button>${p.id ? '<button class="danger" onclick="delPlan()">Delete</button>' : ''}</div><div id="sm"></div>`;
 }
-function addDrillToPlan() { const v = $('#ad').value; if (!v) return; sync(); S.plan.items.push({drill_id:v, minutes:10, note:''}); draw(); }
-function mv(k, d) { sync(); const a = S.plan.items, j = k + d; if (j < 0 || j >= a.length) return; [a[k], a[j]] = [a[j], a[k]]; draw(); }
-function rm(k) { sync(); S.plan.items.splice(k, 1); draw(); }
+function addDrillToPlan() {
+  const v = $('#ad').value; if (!v) return; sync();
+  if (S.plan.items.some(i => i.drill_id === v) && !confirm('This drill is already in this plan. Add it again?')) return;
+  S.plan.items.push({drill_id:v, minutes:10, note:''}); draw();
+}
+function rmItem(k) { if (!confirm('Remove this drill from the plan?')) return; sync(); S.plan.items.splice(k, 1); draw(); }
+async function openPlanDrill(k) {
+  sync(); const i = S.plan.items[k], d = drill(i.drill_id); if (!d) return toast('That drill was removed from the library.');
+  const v = await sb.storage.from('drills').createSignedUrl(d.video_path, 3600);
+  modal(`<video src="${v.data?.signedUrl || ''}" controls playsinline></video><h2 style="margin-top:8px">${esc(d.title)}</h2><div class="meta">${esc(d.category)}${d.subcategory ? ' / ' + esc(d.subcategory) : ''}</div>
+  ${d.notes ? `<p style="white-space:pre-wrap;margin:8px 0"><b>Drill notes:</b> ${esc(d.notes)}</p>` : ''}
+  <div class="inl" style="margin:8px 0"><label for="pm">Minutes</label><input id="pm" type="number" min="0" value="${i.minutes || 10}" style="width:90px"></div>
+  <label>Notes for this plan<textarea id="po">${esc(i.note || '')}</textarea></label>
+  <div class="sticky bar"><button class="ball" onclick="donePlanDrill(${k})">Done</button><button class="alt" onclick="dlg.close()">Cancel</button></div>`);
+  dlg.onclose = () => { const x = dlg.querySelector('video'); if (x) x.pause(); };
+}
+function donePlanDrill(k) { const i = S.plan.items[k]; i.minutes = +$('#pm').value || 0; i.note = $('#po').value.trim(); dlg.close(); draw(); }
 async function savePlan() {
   sync(); const p = S.plan; if (!p.title.trim()) return sm('Give the plan a name.');
   const row = {title:p.title, plan_date:p.plan_date, notes:p.notes, items:p.items};
   const r = p.id ? await sb.from('plans').update(row).eq('id', p.id).select().single() : await sb.from('plans').insert(row).select().single();
   if (r.error) return sm('Save failed: ' + r.error.message);
-  S.plan = r.data; await loadAll(); sm('Plan saved.');
+  S.plan = r.data; await loadAll(); draw(); toast('Plan saved');
 }
 async function delPlan() { if (!confirm('Delete this plan?')) return; await sb.from('plans').delete().eq('id', S.plan.id); await loadAll(); go('plans'); }
-async function addToPlan(did) {
-  const pl = S.plans.find(p => p.id === $('#pp').value); if (!pl) return;
-  const items = [...(pl.items || []), {drill_id:did, minutes:10, note:''}];
-  await sb.from('plans').update({items}).eq('id', pl.id); await loadAll(); dlg.close(); alert('Added to "' + pl.title + '".');
+function addPicker(did) {
+  const up = upcoming();
+  modal(`<h2>Add to plan</h2>${up.length ? `<select id="pk">${up.map(p => `<option value="${p.id}">${esc(p.title)} (${p.plan_date || 'no date'})</option>`).join('')}</select><button class="ball" onclick="doAdd('${did}')" style="width:100%;margin-bottom:8px">Add to this plan</button>` : '<p class="meta">No upcoming plans.</p>'}
+  <button class="alt" onclick="newPlanWith('${did}')" style="width:100%;margin-bottom:8px">New plan with this drill</button><button class="alt" onclick="dlg.close()" style="width:100%">Cancel</button>`);
 }
-// ---------- players (admin only) ----------
+async function doAdd(did) {
+  const pl = S.plans.find(p => p.id === $('#pk').value); if (!pl) return;
+  if ((pl.items || []).some(i => i.drill_id === did) && !confirm('This drill is already in this plan. Add it again?')) return;
+  const r = await sb.from('plans').update({items:[...(pl.items || []), {drill_id:did, minutes:10, note:''}]}).eq('id', pl.id);
+  if (r.error) return toast(r.error.message);
+  await loadAll(); dlg.close(); toast('Added to "' + pl.title + '"');
+}
+function newPlanWith(did) { S.plan = {title:'', plan_date:todayStr(), notes:'', items:[{drill_id:did, minutes:10, note:''}]}; S.view = 'plan'; dlg.close(); draw(); scrollTo(0, 0); }
+
+// ---------- players (admin) ----------
 const ageOf = d => { const [y, m, dd] = d.split('-').map(Number), n = new Date(); let a = n.getFullYear() - y; if (n.getMonth() + 1 < m || (n.getMonth() + 1 === m && n.getDate() < dd)) a--; return a; };
-const player = id => S.players.find(p => p.id === id);
 function playersView() {
   return `<div class="bar"><h2 style="flex:1">Players</h2><button class="ball" onclick="playerForm()">Add player</button></div>` +
     (S.players.length ? S.players.map(p => `<div class="row" onclick="playerForm('${p.id}')"><div class="thumb" style="width:52px;height:52px;display:grid;place-items:center;font:700 26px 'Barlow Condensed',sans-serif">${esc(p.jersey || '')}</div>
-      <div><h3>${esc(p.name)}</h3><div class="meta">${p.dob ? 'Age ' + ageOf(p.dob) + ' (born ' + p.dob + ')' : 'No birth date'}${p.position ? ' · ' + esc(p.position) : ''}${p.active ? '' : ' · inactive'}</div></div></div>`).join('')
+      <div class="grow"><h3>${esc(p.name)}</h3><div class="meta">${p.dob ? 'Age ' + ageOf(p.dob) + ' (born ' + p.dob + ')' : 'No birth date'}${p.position ? ' &middot; ' + esc(p.position) : ''}${p.active ? '' : ' &middot; inactive'}</div></div></div>`).join('')
       : '<div class="msg">No players yet. Tap "Add player" to start your roster.</div>');
 }
 function playerForm(id) {
-  const p = id ? player(id) : {active:true}, dlg = $('#dlg');
-  const opt = (v, list) => list.map(x => `<option ${v === x ? 'selected' : ''}>${x}</option>`).join('');
-  dlg.innerHTML = `<div class="dlg"><h2>${id ? 'Edit player' : 'Add player'}</h2>
-  <label>Name<input id="pn1" value="${esc(p.name)}"></label>
-  <label>Jersey number<input id="pj" value="${esc(p.jersey)}" inputmode="numeric"></label>
-  <label>Date of birth<input id="pb" type="date" value="${p.dob || ''}"></label>
-  <label>Position<input id="pp1" value="${esc(p.position)}" placeholder="e.g. SS, P, C"></label>
-  <label>Bats<select id="pbt"><option value="">-</option>${opt(p.bats, ['R','L','S'])}</select></label>
-  <label>Throws<select id="pth"><option value="">-</option>${opt(p.throws, ['R','L'])}</select></label>
+  const p = id ? player(id) : {active:true}, opt = (v, l) => l.map(x => `<option ${v === x ? 'selected' : ''}>${x}</option>`).join('');
+  modal(`<h2>${id ? 'Edit player' : 'Add player'}</h2>
+  <label>Name<input id="pn1" value="${esc(p.name)}"></label><label>Jersey number<input id="pj" value="${esc(p.jersey)}" inputmode="numeric"></label>
+  <label>Date of birth<input id="pb" type="date" value="${p.dob || ''}"></label><label>Position<input id="pp1" value="${esc(p.position)}" placeholder="e.g. SS, P, C"></label>
+  <label>Bats<select id="pbt"><option value="">-</option>${opt(p.bats, ['R','L','S'])}</select></label><label>Throws<select id="pth"><option value="">-</option>${opt(p.throws, ['R','L'])}</select></label>
   <label>Notes<textarea id="pno">${esc(p.notes)}</textarea></label>
-  <label><input id="pa" type="checkbox" style="width:auto;margin-right:8px" ${p.active ? 'checked' : ''}>Active on the roster</label>
-  <div class="bar"><button onclick="savePlayer('${id || ''}')">Save</button><button class="alt" onclick="dlg.close()">Cancel</button>${id ? `<button class="danger" onclick="delPlayer('${id}')">Delete</button>` : ''}</div><div id="sm"></div></div>`;
-  dlg.showModal();
+  <label><input id="pa" type="checkbox" style="width:auto;margin-right:8px" ${p.active ? 'checked' : ''}>Active on the roster</label><div id="sm"></div>
+  <div class="sticky bar"><button onclick="savePlayer('${id || ''}')">Save</button><button class="alt" onclick="dlg.close()">Cancel</button>${id ? `<button class="danger" onclick="delPlayer('${id}')">Delete</button>` : ''}</div>`);
 }
 async function savePlayer(id) {
   const name = $('#pn1').value.trim(); if (!name) return sm('Enter the player name.');
-  const row = {name, jersey:$('#pj').value.trim() || null, dob:$('#pb').value || null, position:$('#pp1').value.trim() || null,
-    bats:$('#pbt').value || null, throws:$('#pth').value || null, notes:$('#pno').value || null, active:$('#pa').checked};
+  const row = {name, jersey:$('#pj').value.trim() || null, dob:$('#pb').value || null, position:$('#pp1').value.trim() || null, bats:$('#pbt').value || null, throws:$('#pth').value || null, notes:$('#pno').value || null, active:$('#pa').checked};
   const r = id ? await sb.from('players').update(row).eq('id', id) : await sb.from('players').insert(row);
   if (r.error) return sm('Save failed: ' + r.error.message);
   dlg.close(); await loadAll(); draw();
 }
-async function delPlayer(id) {
-  if (!confirm('Delete this player and all their stats? This cannot be undone.')) return;
-  await sb.from('players').delete().eq('id', id); dlg.close(); await loadAll(); draw();
-}
+async function delPlayer(id) { if (!confirm('Delete this player and all their stats? This cannot be undone.')) return; await sb.from('players').delete().eq('id', id); dlg.close(); await loadAll(); draw(); }
 
-// ---------- stats (admin only) ----------
-const todayStr = () => new Date().toISOString().slice(0, 10);
+// ---------- stats (admin) ----------
+const activePlayers = () => S.players.filter(p => p.active);
 function statsView() {
   if (!S.tm && S.metrics[0]) S.tm = S.metrics[0].id;
   if (!S.td) S.td = todayStr();
-  const tabs = [['player','By player'], ['test','Test day'], ['metrics','Metrics']].map(([k, l]) => `<button class="chip ${S.sv === k ? 'on' : ''}" onclick="S.sv='${k}';draw()">${l}</button>`).join('');
-  return `<h2>Stats</h2><div class="chips">${tabs}</div>` + ({player:statsPlayer, test:statsTest, metrics:statsMetrics}[S.sv])();
+  const tabs = [['player','By player'], ['test','Test day'], ['type','By stat']].map(([k, l]) => `<button class="chip ${S.sv === k ? 'on' : ''}" onclick="S.sv='${k}';draw()">${l}</button>`).join('');
+  return `<h2>Stats</h2><div class="chips">${tabs}</div>` + ({player:statsPlayer, test:statsTest, type:statsType}[S.sv])();
 }
 function statsPlayer() {
   if (!S.players.length) return '<div class="msg">Add players first, then record their stats here.</div>';
@@ -311,13 +499,12 @@ function statsPlayer() {
     const es = S.entries.filter(e => e.player_id === S.pid && e.metric_id === m.id);
     if (!es.length) return `<div class="pi" style="grid-template-columns:1fr"><b>${esc(m.name)}</b><span class="meta">No entries yet</span></div>`;
     const vals = es.map(e => +e.value), best = m.lower_is_better ? Math.min(...vals) : Math.max(...vals);
-    return `<details class="pi" style="grid-template-columns:1fr;display:block"><summary><b>${esc(m.name)}</b>: latest ${es[0].value} ${esc(m.unit || '')} <span class="meta">(${es[0].recorded_on}) · best ${best} · ${es.length} entries</span></summary>
-      ${es.map(e => `<div class="meta" style="padding:4px 0">${e.recorded_on}: <b>${e.value}</b> ${esc(m.unit || '')} ${e.note ? '· ' + esc(e.note) : ''} <button class="danger sm" onclick="delEntry('${e.id}')">X</button></div>`).join('')}</details>`;
+    return `<details class="pi" style="display:block"><summary><b>${esc(m.name)}</b>: latest ${es[0].value} ${esc(m.unit || '')} <span class="meta">(${es[0].recorded_on}) &middot; best ${best} &middot; ${es.length} entries</span></summary>
+      ${es.map(e => `<div class="meta" style="padding:4px 0">${e.recorded_on}: <b>${e.value}</b> ${esc(m.unit || '')} ${e.note ? '&middot; ' + esc(e.note) : ''} <button class="danger sm" onclick="delEntry('${e.id}')">X</button></div>`).join('')}</details>`;
   }).join('');
-  const add = `<h3 style="margin-top:16px">Add an entry</h3><div class="bar"><select id="em1" style="flex:2;margin:0">${S.metrics.map(m => `<option value="${m.id}">${esc(m.name)}${m.unit ? ' (' + esc(m.unit) + ')' : ''}</option>`).join('')}</select>
+  return sel + blocks + `<h3 style="margin-top:14px">Add an entry</h3><div class="bar"><select id="em1" style="flex:2;margin:0">${S.metrics.map(m => `<option value="${m.id}">${esc(m.name)}${m.unit ? ' (' + esc(m.unit) + ')' : ''}</option>`).join('')}</select>
     <input id="ev" type="number" step="any" inputmode="decimal" placeholder="Value" style="flex:1;margin:0"><input id="ed" type="date" value="${todayStr()}" style="flex:1;margin:0"></div>
     <input id="en" placeholder="Note (optional)"><button class="ball" onclick="addEntry()">Save entry</button><div id="sm"></div>`;
-  return sel + blocks + add;
 }
 async function addEntry() {
   const v = parseFloat($('#ev').value); if (isNaN(v)) return sm('Enter a number for the value.');
@@ -326,15 +513,14 @@ async function addEntry() {
   await loadAll(); draw();
 }
 async function delEntry(id) { if (!confirm('Delete this entry?')) return; await sb.from('stat_entries').delete().eq('id', id); await loadAll(); draw(); }
-function activePlayers() { return S.players.filter(p => p.active); }
 function statsTest() {
   const act = activePlayers(); if (!act.length) return '<div class="msg">Add active players first.</div>';
   const m = S.metrics.find(x => x.id === S.tm);
-  return `<p class="meta">Testing day: pick a metric, then enter one value per player. Blank rows are skipped.</p>
+  return `<p class="meta">Pick a stat, then enter one value per player. Blank rows are skipped.</p>
   <div class="bar"><select id="tmx" style="flex:2;margin:0" onchange="S.tm=this.value;draw()">${S.metrics.map(x => `<option value="${x.id}" ${x.id === S.tm ? 'selected' : ''}>${esc(x.name)}${x.unit ? ' (' + esc(x.unit) + ')' : ''}</option>`).join('')}</select>
   <input id="tdx" type="date" value="${S.td}" onchange="S.td=this.value" style="flex:1;margin:0"></div>
   ${act.map((p, k) => { const last = S.entries.find(e => e.player_id === p.id && e.metric_id === S.tm);
-    return `<div class="pi" style="grid-template-columns:1fr 100px"><div><b>${p.jersey ? '#' + esc(p.jersey) + ' ' : ''}${esc(p.name)}</b><div class="meta">${last ? 'Last: ' + last.value + ' ' + esc(m?.unit || '') + ' (' + last.recorded_on + ')' : 'No entries yet'}</div></div>
+    return `<div class="pi" style="grid-template-columns:minmax(0,1fr) 100px"><div><b>${p.jersey ? '#' + esc(p.jersey) + ' ' : ''}${esc(p.name)}</b><div class="meta">${last ? 'Last: ' + last.value + ' ' + esc(m?.unit || '') + ' (' + last.recorded_on + ')' : 'No entries yet'}</div></div>
     <input id="tv${k}" type="number" step="any" inputmode="decimal" placeholder="${esc(m?.unit || '')}"></div>`; }).join('')}
   <button class="ball" onclick="saveTest()">Save all</button><div id="sm"></div>`;
 }
@@ -342,25 +528,41 @@ async function saveTest() {
   S.td = $('#tdx').value || todayStr();
   const rows = []; activePlayers().forEach((p, k) => { const v = parseFloat($('#tv' + k).value); if (!isNaN(v)) rows.push({player_id:p.id, metric_id:S.tm, value:v, recorded_on:S.td}); });
   if (!rows.length) return sm('Enter at least one value.');
-  const r = await sb.from('stat_entries').insert(rows);
-  if (r.error) return sm('Save failed: ' + r.error.message);
-  await loadAll(); draw(); sm('Saved ' + rows.length + ' entries.');
+  const r = await sb.from('stat_entries').insert(rows); if (r.error) return sm('Save failed: ' + r.error.message);
+  await loadAll(); draw(); toast('Saved ' + rows.length + ' entries');
 }
-function statsMetrics() {
-  return `<p class="meta">A metric is anything you measure. Lower-is-better metrics (running times) pick the smallest value as "best".</p>
-  ${S.metrics.map(m => `<div class="pi" style="grid-template-columns:1fr auto"><div><b>${esc(m.name)}</b><div class="meta">${esc(m.unit || 'no unit')} · ${m.lower_is_better ? 'lower is better' : 'higher is better'}</div></div><button class="danger sm" onclick="delMetric('${m.id}')">Delete</button></div>`).join('')}
-  <h3 style="margin-top:16px">Add a metric</h3>
-  <label>Name<input id="mn" placeholder="e.g. Broad jump"></label><label>Unit<input id="mu" placeholder="e.g. in, sec, mph"></label>
-  <label><input id="ml" type="checkbox" style="width:auto;margin-right:8px">Lower is better</label>
-  <button class="ball" onclick="addMetric()">Add metric</button><div id="sm"></div>`;
+function statsType() {
+  const chips = `<div class="chips">${S.metrics.map(m => `<button class="chip ${S.sm === m.id ? 'on' : ''}" onclick="S.sm='${m.id}';draw()">${esc(m.name)}</button>`).join('')}</div>`;
+  const m = S.metrics.find(x => x.id === S.sm); if (!m) return chips + '<p class="meta">Tap a stat to see the player rankings.</p>';
+  const rows = activePlayers().map(p => { const es = S.entries.filter(e => e.player_id === p.id && e.metric_id === m.id); if (!es.length) return null;
+    const vals = es.map(e => +e.value); return {p, best:m.lower_is_better ? Math.min(...vals) : Math.max(...vals), last:es[0], n:es.length}; })
+    .filter(Boolean).sort((a, b) => m.lower_is_better ? a.best - b.best : b.best - a.best);
+  return chips + `<p class="meta">Ranked by best result (${m.lower_is_better ? 'lowest' : 'highest'} first).</p>` +
+    (rows.length ? rows.map((r, i) => `<div class="pi" style="grid-template-columns:34px minmax(0,1fr) auto"><span class="tot">${i + 1}</span><div><b>${r.p.jersey ? '#' + esc(r.p.jersey) + ' ' : ''}${esc(r.p.name)}</b><div class="meta">Latest ${r.last.value} (${r.last.recorded_on}) &middot; ${r.n} entries</div></div><span class="tot">${r.best} <span class="meta">${esc(m.unit || '')}</span></span></div>`).join('') : '<div class="msg">No entries for this stat yet.</div>');
+}
+function mstatView() {
+  return back('menu', 'Stats setup') + `<p class="meta">A stat is anything you measure. Lower-is-better stats (running times) rank the smallest value first.</p>
+  ${S.metrics.map(m => `<div class="pi" style="grid-template-columns:minmax(0,1fr) auto auto"><div><b>${esc(m.name)}</b><div class="meta">${esc(m.unit || 'no unit')} &middot; ${m.lower_is_better ? 'lower is better' : 'higher is better'}</div></div><button class="alt sm" onclick="editMetric('${m.id}')">Edit</button><button class="danger sm" onclick="delMetric('${m.id}')">Delete</button></div>`).join('')}
+  <h3 style="margin-top:14px">Add a stat</h3><label>Name<input id="mn" placeholder="e.g. Broad jump"></label><label>Unit<input id="mu" placeholder="e.g. in, sec, mph"></label>
+  <label><input id="ml" type="checkbox" style="width:auto;margin-right:8px">Lower is better</label><button class="ball" onclick="addMetric()">Add stat</button><div id="sm"></div>`;
 }
 async function addMetric() {
-  const n = $('#mn').value.trim(); if (!n) return sm('Enter a metric name.');
-  const r = await sb.from('metrics').insert({name:n, unit:$('#mu').value.trim() || null, lower_is_better:$('#ml').checked, sort:S.metrics.length + 1});
-  if (r.error) return sm('Save failed: ' + r.error.message);
+  const n = $('#mn').value.trim(); if (!n) return sm('Enter a stat name.');
+  const r = await sb.from('metrics').insert({name:n, unit:$('#mu').value.trim() || null, lower_is_better:$('#ml').checked, sort:S.metrics.length + 1}); if (r.error) return sm(r.error.message);
   await loadAll(); draw();
 }
-async function delMetric(id) { if (!confirm('Delete this metric and every entry recorded for it?')) return; await sb.from('metrics').delete().eq('id', id); S.tm = ''; await loadAll(); draw(); }
+function editMetric(id) {
+  const m = S.metrics.find(x => x.id === id);
+  modal(`<h2>Edit stat</h2><label>Name<input id="xn" value="${esc(m.name)}"></label><label>Unit<input id="xu" value="${esc(m.unit)}"></label>
+  <label><input id="xl" type="checkbox" style="width:auto;margin-right:8px" ${m.lower_is_better ? 'checked' : ''}>Lower is better</label><div id="sm"></div>
+  <div class="sticky bar"><button onclick="saveMetric('${id}')">Save</button><button class="alt" onclick="dlg.close()">Cancel</button></div>`);
+}
+async function saveMetric(id) {
+  const n = $('#xn').value.trim(); if (!n) return sm('Enter a stat name.');
+  const r = await sb.from('metrics').update({name:n, unit:$('#xu').value.trim() || null, lower_is_better:$('#xl').checked}).eq('id', id); if (r.error) return sm(r.error.message);
+  dlg.close(); await loadAll(); draw(); toast('Stat updated');
+}
+async function delMetric(id) { if (!confirm('Delete this stat and every entry recorded for it?')) return; await sb.from('metrics').delete().eq('id', id); S.tm = ''; S.sm = ''; await loadAll(); draw(); }
 boot();
 </script>
 </body>
