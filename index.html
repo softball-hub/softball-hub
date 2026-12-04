@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Softball Hub</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#14213d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Softball Hub">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.109.0/dist/umd/supabase.js"></script>
 <style>
@@ -32,6 +38,7 @@ label{font-weight:600;font-size:14px;display:block}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px}
 .chip{white-space:nowrap;background:#fff;border:1px solid var(--line);color:var(--ink);border-radius:99px;padding:7px 14px;flex:none}
 .chip.on{background:var(--ink);color:#fff}
+.chip.s{font-size:14px;padding:5px 12px;background:#e9edeb;border-color:#e9edeb}.chip.s.on{background:#3a4a6b;color:#fff}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .tile{background:var(--ink);color:#fff;border-radius:12px;padding:14px;text-align:left;min-height:88px;display:flex;flex-direction:column;justify-content:space-between;min-width:0}
 .tile h3{font-size:23px}.tile span{color:var(--ball);font-size:14px}
@@ -74,7 +81,7 @@ const SUPABASE_KEY = 'sb_publishable_v-eQS_NG5X-9YkFoxh9dHA_X12AnVsk';
 // ==================================================================================
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const S = {user:null, role:null, drills:[], thumbs:{}, plans:[], cats:[], subs:[], players:[], metrics:[], entries:[], users:[], pend:0,
-  view:'home', q:'', cat:'', plan:null, old:false, sv:'player', pid:'', tm:'', sm:'', td:''};
+  view:'home', q:'', cat:'', sub:'', ctx:[], cur:'', plan:null, old:false, dirty:false, offline:false, offIds:[], offList:[], offPlan:null, sv:'player', pid:'', tm:'', sm:'', td:''};
 const $ = s => document.querySelector(s);
 const dlg = $('#d1');
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -85,19 +92,24 @@ const todayStr = () => new Date().toLocaleDateString('en-CA');
 const thumbStyle = d => S.thumbs[d.thumb_path] ? `style="background-image:url('${S.thumbs[d.thumb_path]}')"` : '';
 const sm = t => { const e = $('#sm'); if (e) e.innerHTML = `<div class="msg">${esc(t)}</div>`; };
 const toast = t => { const e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.appendChild(e); setTimeout(() => e.remove(), 2600); };
-const modal = h => { dlg.innerHTML = `<div class="dlg">${h}</div>`; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; };
+const modal = h => { S.cur = ''; dlg.innerHTML = `<div class="dlg">${h}</div>`; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; };
 let lastDrag = 0;
 
 // ---------- load ----------
 async function boot() {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (location.hash.startsWith('#share=')) return showShared(location.hash.slice(7));
+  idbAll().then(l => { S.offIds = l.map(x => x.id); }).catch(() => {});
+  if (!navigator.onLine) { S.offline = true; return openOffline(); }
   const {data:{session}} = await sb.auth.getSession();
   S.user = session?.user || null;
-  if (S.user) await loadAll();
+  if (S.user) { try { await loadAll(); } catch (e) { S.offline = true; return openOffline(); } }
   draw();
 }
 sb.auth.onAuthStateChange((ev, session) => { if (ev === 'SIGNED_IN' && !S.user) { S.user = session.user; loadAll().then(draw); } });
 async function loadAll() {
   const p = await sb.from('profiles').select('role').eq('id', S.user.id).single();
+  if (p.error && /fetch|network|load failed/i.test(p.error.message || '')) throw new Error('offline');
   S.role = p.data?.role || 'pending';
   if (S.role === 'pending') return;
   const [d, c, s, pl] = await Promise.all([
@@ -128,6 +140,7 @@ function subsInto(cid, sid, cur) { $('#' + sid).innerHTML = '<option value="">No
 
 // ---------- shell ----------
 function draw() {
+  if (S.view === 'offline' || S.view === 'offplan') { $('#who').textContent = S.offline ? 'Offline' : ''; $('#mb').style.display = 'none'; $('#nav').innerHTML = ''; return $('#app').innerHTML = S.view === 'offline' ? offlineView() : offplanView(); }
   $('#who').textContent = S.user ? S.user.email : '';
   const bd = $('#bd'); bd.hidden = !(isAdmin() && S.pend); bd.textContent = S.pend;
   $('#mb').style.display = S.user && S.role !== 'pending' ? '' : 'none';
@@ -137,10 +150,16 @@ function draw() {
   const main = {home:'home', add:'add', plans:'plans', plan:'plans', players:'players', stats:'stats'}[S.view];
   $('#nav').innerHTML = tabs.map(([v, l]) => `<button class="${main === v ? 'on' : ''}" onclick="go('${v}')">${l}</button>`).join('');
   $('#app').innerHTML = {home:homeView, add:addView, plans:plansView, plan:planEditor, players:playersView, stats:statsView, menu:menuView, cats:catsView, mstat:mstatView, users:usersView}[S.view]();
-  if (S.view === 'plan') sortable($('#pl'), order => { sync(); S.plan.items = order.map(k => S.plan.items[+k]); draw(); });
+  if (S.view === 'plan') sortable($('#pl'), order => { sync(); S.plan.items = order.map(k => S.plan.items[+k]); changed(); });
   if (S.view === 'cats') sortable($('#cl'), async order => { await Promise.all(order.map((id, i) => sb.from('categories').update({sort:i + 1}).eq('id', id))); await loadAll(); draw(); });
 }
 async function go(v) {
+  if (S.view === 'plan' && v !== 'plan') {
+    sync();
+    if (S.dirty && S.plan && !S.plan.id && (S.plan.title.trim() || S.plan.items.length) && !confirm('This plan has not been saved. Leave and discard it?')) return;
+    if (S.dirty && S.plan?.id) await autosave();
+    S.dirty = false;
+  }
   if (v === 'users') { const r = await sb.from('profiles').select('*').order('email'); S.users = r.data || []; }
   if (v === 'home') { S.q = ''; S.cat = ''; }
   S.view = v; draw(); scrollTo(0, 0);
@@ -185,7 +204,7 @@ function authView() {
   return `<h2>Sign in</h2><p class="meta">Private library. New accounts need the coach's approval.</p>
   <label>Email<input id="em" type="email" autocomplete="email"></label>
   <label>Password<input id="pw" type="password" autocomplete="current-password"></label>
-  <div class="bar"><button onclick="signIn()">Sign in</button><button class="alt" onclick="signUp()">Create account</button></div><div id="sm"></div>`;
+  <div class="bar"><button onclick="signIn()">Sign in</button><button class="alt" onclick="signUp()">Create account</button></div><div id="sm"></div><button class="alt" onclick="openOffline()" style="margin-top:12px">Plans saved on this phone</button>`;
 }
 async function signIn() { const r = await sb.auth.signInWithPassword({email:$('#em').value, password:$('#pw').value}); if (r.error) sm(r.error.message); }
 async function signUp() { const r = await sb.auth.signUp({email:$('#em').value, password:$('#pw').value}); if (r.error) return sm(r.error.message); sm('Account created. Check your email to confirm it if asked, then sign in.'); }
@@ -230,7 +249,7 @@ async function renameCat(id) {
 async function delCat(id) {
   const c = S.cats.find(x => x.id === id), n = S.drills.filter(d => d.category === c.name).length;
   if (n) return sm(`${n} drill(s) use this category. Move them to another category first.`);
-  if (!confirm(`Delete "${c.name}" and its subcategories?`)) return;
+  if (!confirm(`Are you sure you want to delete the category "${c.name}" and all of its subcategories? This cannot be undone.`)) return;
   await sb.from('categories').delete().eq('id', id); dlg.close(); refreshCat();
 }
 async function addSub(cid) {
@@ -245,27 +264,37 @@ async function renameSub(cid, sid) {
 }
 async function delSub(cid, sid) {
   const s = S.subs.find(x => x.id === sid), c = S.cats.find(x => x.id === cid), n = S.drills.filter(d => d.category === c.name && d.subcategory === s.name).length;
-  if (n && !confirm(`${n} drill(s) use "${s.name}". They will keep the text but lose the subcategory choice. Delete anyway?`)) return;
-  await sb.from('subcategories').delete().eq('id', sid); refreshCat(cid);
+  if (!confirm(`Are you sure you want to delete the subcategory "${s.name}"?` + (n ? ` ${n} drill(s) use it and will lose their subcategory.` : ''))) return;
+  await sb.from('subcategories').delete().eq('id', sid);
+  if (n) await sb.from('drills').update({subcategory:null}).eq('category', c.name).eq('subcategory', s.name);
+  refreshCat(cid);
 }
 
 // ---------- users ----------
+const roleLabel = r => ({pending:'Waiting for approval', viewer:'User', admin:'Admin'}[r] || r);
 function usersView() {
   const list = S.users.slice().sort((a, b) => (a.role === 'pending' ? 0 : 1) - (b.role === 'pending' ? 0 : 1) || a.email.localeCompare(b.email));
-  return back('menu', 'Users') + `<p class="meta">Pending: can sign in but see nothing. Viewer: can watch drills and make own plans. Admin: full access.</p>` +
-    list.map(u => `<div class="pi" style="grid-template-columns:minmax(0,1fr) 120px"><div><b style="overflow-wrap:anywhere">${esc(u.email)}</b>${u.role === 'pending' ? '<div class="meta">Waiting for approval</div>' : ''}</div>
-    ${u.id === S.user.id ? '<span class="meta">You</span>' : `<select onchange="setRole('${u.id}',this.value)" style="margin:0">${['pending','viewer','admin'].map(r => `<option ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select>`}</div>`).join('');
+  return back('menu', 'Users') + `<p class="meta">Tap a person to change their access.</p>` + list.map(u => `<div class="row" onclick="userForm('${u.id}')"><div class="grow"><b style="overflow-wrap:anywhere">${esc(u.email)}</b><div class="meta">${u.id === S.user.id ? 'You &middot; ' : ''}${roleLabel(u.role)}</div></div><span class="meta">&#8250;</span></div>`).join('');
 }
-async function setRole(id, role) {
-  if (role === 'admin' && !confirm('Admins can change and delete everything, including players and stats. Make this person an admin?')) return go('users');
+function userForm(id) {
+  const u = S.users.find(x => x.id === id), me = id === S.user.id;
+  const opts = [['pending','No access','Can sign in but sees nothing.'], ['viewer','User','Can watch drills and build their own plans. Cannot see players or stats.'], ['admin','Admin','Full access, including players, stats, users and editing drills.']];
+  modal(`<h2 style="overflow-wrap:anywhere;margin-bottom:8px">${esc(u.email)}</h2>${me ? '<div class="msg">This is your own account. Its access is locked so you cannot lose your admin access by accident.</div>' : ''}
+  ${opts.map(([r, l, t]) => `<label class="row" style="cursor:pointer"><input type="radio" name="ur" value="${r}" ${u.role === r ? 'checked' : ''} ${me ? 'disabled' : ''} style="width:auto;margin:0"><span class="grow"><b>${l}</b><div class="meta" style="font-weight:400">${t}</div></span></label>`).join('')}
+  <div class="sticky bar">${me ? '' : `<button onclick="saveRole('${id}')">Save access</button>`}<button class="alt" onclick="dlg.close()">Close</button></div>`);
+}
+async function saveRole(id) {
+  const role = document.querySelector('input[name=ur]:checked')?.value; if (!role) return;
+  if (role === 'admin' && !confirm('Admins can change and delete everything, including players and stats. Make this person an admin?')) return;
   const r = await sb.from('profiles').update({role}).eq('id', id); if (r.error) return toast(r.error.message);
-  await loadAll(); await go('users'); toast('Updated');
+  dlg.close(); await loadAll(); await go('users'); toast('Access updated');
 }
 
 // ---------- library ----------
 function filtered() {
   const q = S.q.trim().toLowerCase();
-  return S.drills.filter(d => (!S.cat || d.category === S.cat) && (!q || [d.title, d.category, d.subcategory, d.notes, (d.tags || []).join(' ')].join(' ').toLowerCase().includes(q)));
+  return S.drills.filter(d => (!S.cat || d.category === S.cat) && (!S.sub || d.subcategory === S.sub) &&
+    (!q || [d.title, d.category, d.subcategory, d.notes, (d.tags || []).join(' ')].join(' ').toLowerCase().includes(q)));
 }
 function homeView() {
   if (!S.drills.length) return `<div class="msg">No drills yet.${isAdmin() ? ' Tap "Add drill" to upload the first one.' : ''}</div>`;
@@ -273,27 +302,36 @@ function homeView() {
 }
 function homeList() {
   if (!(S.q || S.cat)) {
+    S.ctx = S.drills.slice(0, 6).map(d => d.id);
     const tiles = S.cats.map((c, i) => `<button class="tile" onclick="setCat(${i})"><h3>${esc(c.name)}</h3><span>${S.drills.filter(d => d.category === c.name).length} drills</span></button>`).join('');
     return `<h2>Browse by category</h2><div class="tiles" style="margin:8px 0 18px">${tiles}</div><h2 style="margin-bottom:8px">Recently added</h2>${S.drills.slice(0, 6).map(card).join('')}`;
   }
-  const chips = `<div class="chips"><button class="chip ${S.cat ? '' : 'on'}" onclick="setCat(-1)">All</button>${S.cats.map((c, i) => `<button class="chip ${S.cat === c.name ? 'on' : ''}" onclick="setCat(${i})">${esc(c.name)}</button>`).join('')}</div>`;
-  const list = filtered();
-  return chips + (list.length ? list.map(card).join('') : '<div class="msg">No drills match. Try fewer words or another category.</div>');
+  const subs = S.cat ? subsFor(S.cat) : [];
+  const chips = `<div class="chips"><button class="chip ${S.cat ? '' : 'on'}" onclick="setCat(-1)">All</button>${S.cats.map((c, i) => `<button class="chip ${S.cat === c.name ? 'on' : ''}" onclick="setCat(${i})">${esc(c.name)}</button>`).join('')}</div>` +
+    (subs.length ? `<div class="chips"><button class="chip s ${S.sub ? '' : 'on'}" onclick="setSub(-1)">All ${esc(S.cat)}</button>${subs.map((s, i) => `<button class="chip s ${S.sub === s ? 'on' : ''}" onclick="setSub(${i})">${esc(s)}</button>`).join('')}</div>` : '');
+  const list = filtered(); S.ctx = list.map(d => d.id);
+  return chips + `<p class="meta" style="margin:0 0 8px">${list.length} drill${list.length === 1 ? '' : 's'}</p>` + (list.length ? list.map(card).join('') : '<div class="msg">No drills match. Try fewer words or another category.</div>');
 }
-function setCat(i) { S.cat = i < 0 ? '' : S.cats[i].name; $('#hl').innerHTML = homeList(); scrollTo(0, 0); }
+function setCat(i) { S.cat = i < 0 ? '' : S.cats[i].name; S.sub = ''; $('#hl').innerHTML = homeList(); scrollTo(0, 0); }
+function setSub(i) { S.sub = i < 0 ? '' : subsFor(S.cat)[i]; $('#hl').innerHTML = homeList(); }
 const card = d => `<div class="row" onclick="openDrill('${d.id}')"><div class="thumb" ${thumbStyle(d)}></div><div class="grow"><h3>${esc(d.title)}</h3><div class="meta">${esc(d.category)}${d.subcategory ? ' / ' + esc(d.subcategory) : ''}</div>${(d.tags || []).slice(0, 4).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
   <button class="plus" aria-label="Add to plan" onclick="event.stopPropagation();addPicker('${d.id}')">+</button></div>`;
 
 async function openDrill(id) {
   const d = drill(id), v = await sb.storage.from('drills').createSignedUrl(d.video_path, 3600);
-  modal(`<video src="${v.data?.signedUrl || ''}" controls playsinline></video>
+  const ix = S.ctx.indexOf(id), n = S.ctx.length;
+  const nav = ix >= 0 && n > 1 ? `<div class="bar" style="justify-content:space-between;flex-wrap:nowrap;margin-top:0"><button class="alt" onclick="stepDrill(-1)">&#8249; Prev</button><span class="meta">${ix + 1} of ${n}</span><button class="alt" onclick="stepDrill(1)">Next &#8250;</button></div>` : '';
+  modal(nav + `<video src="${v.data?.signedUrl || ''}" controls playsinline></video>
   <h2 style="margin-top:8px">${esc(d.title)}</h2><div class="meta">${esc(d.category)}${d.subcategory ? ' / ' + esc(d.subcategory) : ''}</div>
   ${(d.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join('')}
   <p style="white-space:pre-wrap;margin:8px 0">${esc(d.notes)}</p>
   ${d.source_url ? `<p class="meta">Source: <a href="${esc(d.source_url)}" target="_blank" rel="noopener">original link</a></p>` : ''}
   <div class="sticky bar"><button class="ball" onclick="addPicker('${id}')">Add to plan</button>${isAdmin() ? `<button class="alt" onclick="editDrill('${id}')">Edit</button>` : ''}<button class="alt" onclick="dlg.close()">Close</button></div>`);
-  dlg.onclose = () => { const x = dlg.querySelector('video'); if (x) x.pause(); };
+  S.cur = id;
+  dlg.onclose = () => { S.cur = ''; const x = dlg.querySelector('video'); if (x) x.pause(); };
 }
+function stepDrill(dir) { const ix = S.ctx.indexOf(S.cur), n = S.ctx.length; if (ix < 0 || n < 2) return; openDrill(S.ctx[(ix + dir + n) % n]); }
+document.addEventListener('keydown', e => { if (!S.cur || !dlg.open || /input|textarea|select/i.test(e.target.tagName)) return; if (e.key === 'ArrowLeft') stepDrill(-1); if (e.key === 'ArrowRight') stepDrill(1); });
 
 // ---------- edit drill (admin) ----------
 async function editDrill(id) {
@@ -388,12 +426,13 @@ async function saveDrill() {
 const upcoming = () => S.plans.filter(p => (p.plan_date || '9999') >= todayStr()).sort((a, b) => (a.plan_date || '9999').localeCompare(b.plan_date || '9999'));
 const past = () => S.plans.filter(p => (p.plan_date || '9999') < todayStr()).sort((a, b) => b.plan_date.localeCompare(a.plan_date));
 const planRow = p => { const m = (p.items || []).reduce((a, i) => a + (+i.minutes || 0), 0);
-  return `<div class="row" onclick="editPlan('${p.id}')"><div class="grow"><h3>${esc(p.title)}</h3><div class="meta">${p.plan_date || 'No date'} &middot; ${(p.items || []).length} drills &middot; ${m} min</div></div><button class="alt sm" onclick="event.stopPropagation();dupPlan('${p.id}')">Duplicate as New</button></div>`; };
+  return `<div class="row" onclick="editPlan('${p.id}')"><div class="grow"><h3>${esc(p.title)}</h3><div class="meta">${p.plan_date || 'No date'} &middot; ${(p.items || []).length} items &middot; ${m} min${S.offIds.includes(p.id) ? ' &middot; On this phone' : ''}${p.share_token ? ' &middot; Shared' : ''}</div></div><button class="alt sm" onclick="event.stopPropagation();dupPlan('${p.id}')">Duplicate as New</button></div>`; };
 function plansView() {
   const up = upcoming(), old = past();
   return `<div class="bar"><h2 style="flex:1">Practice plans</h2><button class="ball" onclick="newPlan()">New plan</button></div>` +
     (up.length ? up.map(planRow).join('') : '<div class="msg">No upcoming plans. Tap "New plan" to start one.</div>') +
-    (old.length ? `<button class="alt" onclick="S.old=!S.old;draw()" style="margin:6px 0 10px">${S.old ? 'Hide old plans' : 'Show old plans'}</button>${S.old ? old.map(planRow).join('') : ''}` : '');
+    (old.length ? `<button class="alt" onclick="S.old=!S.old;draw()" style="margin:6px 0 10px">${S.old ? 'Hide old plans' : 'Show old plans'}</button>${S.old ? old.map(planRow).join('') : ''}` : '') +
+    `<div><button class="alt" onclick="openOffline()" style="margin-top:6px">Plans saved on this phone (${S.offIds.length})</button></div>`;
 }
 function newPlan() { S.plan = {title:'', plan_date:todayStr(), notes:'', items:[]}; S.view = 'plan'; draw(); scrollTo(0, 0); }
 function editPlan(id) { S.plan = JSON.parse(JSON.stringify(S.plans.find(p => p.id === id))); S.view = 'plan'; draw(); scrollTo(0, 0); }
@@ -404,27 +443,34 @@ function dupPlan(id) {
   S.view = 'plan'; draw(); scrollTo(0, 0); toast('Copy ready. Set the name and date, then save.');
 }
 function sync() { const p = S.plan; if (!$('#pt')) return; p.title = $('#pt').value; p.plan_date = $('#pd').value || null; p.notes = $('#pn').value; p.items.forEach((i, k) => { const m = $('#m' + k); if (m) i.minutes = +m.value || 0; }); }
+const itTitle = i => i.text ? i.title : (drill(i.drill_id)?.title || 'Removed drill');
+const liveTot = () => { const t = $('.tot'); if (t) t.textContent = 'Total: ' + [...document.querySelectorAll('#pl input[id^=m]')].reduce((a, x) => a + (+x.value || 0), 0) + ' min'; };
 function planEditor() {
-  const p = S.plan, total = p.items.reduce((a, i) => a + (+i.minutes || 0), 0);
-  return `<div class="bar noprint" style="flex-wrap:nowrap"><button class="alt sm" onclick="go('plans')">Back</button><input id="pt" value="${esc(p.title)}" placeholder="Plan name" style="margin:0;flex:1"></div>
-  <div class="inl" style="margin:6px 0 10px"><label for="pd">Date</label><input id="pd" type="date" value="${p.plan_date || ''}" style="flex:1"></div>
-  <p class="meta noprint" style="margin:0 0 6px">Tap a drill to open it. Press and hold a drill, then drag to reorder.</p>
-  <div id="pl" class="sortable">${p.items.map((i, k) => { const d = drill(i.drill_id);
-    return `<div class="pi" data-k="${k}"><span class="grip">&#8942;&#8942;</span><div onclick="if(clickOk())openPlanDrill(${k})" style="min-width:0"><b style="overflow-wrap:anywhere">${k + 1}. ${esc(d?.title || 'Removed drill')}</b>${i.note ? `<div class="meta">${esc(i.note)}</div>` : ''}</div>
-    <input id="m${k}" type="number" min="0" value="${i.minutes || 10}" aria-label="Minutes"><button class="danger sm noprint" onclick="rmItem(${k})">X</button></div>`; }).join('') || '<div class="msg">No drills yet. Add one below or tap + in the Library.</div>'}</div>
+  const p = S.plan, total = p.items.reduce((a, i) => a + (+i.minutes || 0), 0), ch = 'onchange="S.dirty=true;autosave()"';
+  return `<div class="bar noprint" style="flex-wrap:nowrap"><button class="alt sm" onclick="go('plans')">Back</button><input id="pt" value="${esc(p.title)}" placeholder="Plan name" ${ch} style="margin:0;flex:1"></div>
+  <div class="inl" style="margin:6px 0 10px"><label for="pd">Date</label><input id="pd" type="date" value="${p.plan_date || ''}" ${ch} style="flex:1"></div>
+  <p class="meta noprint" style="margin:0 0 6px">Tap an item to open it. Press and hold an item, then drag to reorder.</p>
+  <div id="pl" class="sortable">${p.items.map((i, k) => `<div class="pi" data-k="${k}"><span class="grip">&#8942;&#8942;</span><div onclick="if(clickOk())openPlanDrill(${k})" style="min-width:0"><b style="overflow-wrap:anywhere">${k + 1}. ${esc(itTitle(i))}</b>${i.text ? ' <span class="tag">text only</span>' : ''}${i.note ? `<div class="meta">${esc(i.note)}</div>` : ''}</div>
+    <input id="m${k}" type="number" min="0" value="${i.minutes || 10}" aria-label="Minutes" oninput="liveTot()" ${ch}><button class="danger sm noprint" onclick="rmItem(${k})">X</button></div>`).join('') || '<div class="msg">No items yet. Add a drill or a text-only item below, or tap + in the Library.</div>'}</div>
   <div class="tot">Total: ${total} min</div>
   <div class="bar noprint"><select id="ad" style="flex:1;margin:0"><option value="">Add a drill...</option>${S.drills.slice().sort((a, b) => a.category.localeCompare(b.category)).map(d => `<option value="${d.id}">${esc(d.category)}: ${esc(d.title)}</option>`).join('')}</select><button class="ball" onclick="addDrillToPlan()">Add</button></div>
-  <label>Plan notes<textarea id="pn">${esc(p.notes || '')}</textarea></label>
-  <div class="bar noprint"><button onclick="savePlan()">Save plan</button>${p.id ? '<button class="alt" onclick="dupPlan()">Duplicate as New</button>' : ''}<button class="alt" onclick="sync();window.print()">Print</button>${p.id ? '<button class="danger" onclick="delPlan()">Delete</button>' : ''}</div><div id="sm"></div>`;
+  <div class="bar noprint"><input id="ti" placeholder="Text-only item, e.g. Water break" style="flex:1;margin:0"><button class="alt" onclick="addTextItem()">Add text</button></div>
+  <label>Plan notes<textarea id="pn" ${ch}>${esc(p.notes || '')}</textarea></label>
+  <div class="bar noprint"><button onclick="savePlan()">Save plan</button><button class="alt" onclick="sharePlan()">Share link</button><button class="alt" onclick="savePhone()">Save to phone</button>${p.id ? '<button class="alt" onclick="dupPlan()">Duplicate as New</button>' : ''}<button class="alt" onclick="sync();window.print()">Print</button>${p.id ? '<button class="danger" onclick="delPlan()">Delete</button>' : ''}</div><div id="sm"></div>`;
 }
+function changed() { S.dirty = true; draw(); autosave(); }
 function addDrillToPlan() {
   const v = $('#ad').value; if (!v) return; sync();
   if (S.plan.items.some(i => i.drill_id === v) && !confirm('This drill is already in this plan. Add it again?')) return;
-  S.plan.items.push({drill_id:v, minutes:10, note:''}); draw();
+  S.plan.items.push({drill_id:v, minutes:10, note:''}); changed();
 }
-function rmItem(k) { if (!confirm('Remove this drill from the plan?')) return; sync(); S.plan.items.splice(k, 1); draw(); }
+function addTextItem() { const t = $('#ti').value.trim(); if (!t) return; sync(); S.plan.items.push({text:true, title:t, minutes:10, note:''}); changed(); }
+function rmItem(k) { if (!confirm('Remove this item from the plan?')) return; sync(); S.plan.items.splice(k, 1); changed(); }
 async function openPlanDrill(k) {
-  sync(); const i = S.plan.items[k], d = drill(i.drill_id); if (!d) return toast('That drill was removed from the library.');
+  sync(); const i = S.plan.items[k];
+  if (i.text) return modal(`<h2>Text-only item</h2><label>Title<input id="xt" value="${esc(i.title)}"></label><div class="inl" style="margin:4px 0 8px"><label for="pm">Minutes</label><input id="pm" type="number" min="0" value="${i.minutes || 10}" style="width:90px"></div>
+    <label>Notes<textarea id="po">${esc(i.note || '')}</textarea></label><div class="sticky bar"><button class="ball" onclick="donePlanDrill(${k})">Done</button><button class="alt" onclick="dlg.close()">Cancel</button></div>`);
+  const d = drill(i.drill_id); if (!d) return toast('That drill was removed from the library.');
   const v = await sb.storage.from('drills').createSignedUrl(d.video_path, 3600);
   modal(`<video src="${v.data?.signedUrl || ''}" controls playsinline></video><h2 style="margin-top:8px">${esc(d.title)}</h2><div class="meta">${esc(d.category)}${d.subcategory ? ' / ' + esc(d.subcategory) : ''}</div>
   ${d.notes ? `<p style="white-space:pre-wrap;margin:8px 0"><b>Drill notes:</b> ${esc(d.notes)}</p>` : ''}
@@ -433,13 +479,17 @@ async function openPlanDrill(k) {
   <div class="sticky bar"><button class="ball" onclick="donePlanDrill(${k})">Done</button><button class="alt" onclick="dlg.close()">Cancel</button></div>`);
   dlg.onclose = () => { const x = dlg.querySelector('video'); if (x) x.pause(); };
 }
-function donePlanDrill(k) { const i = S.plan.items[k]; i.minutes = +$('#pm').value || 0; i.note = $('#po').value.trim(); dlg.close(); draw(); }
+function donePlanDrill(k) {
+  const i = S.plan.items[k]; i.minutes = +$('#pm').value || 0; i.note = $('#po').value.trim();
+  if (i.text) { const t = $('#xt').value.trim(); if (t) i.title = t; }
+  dlg.close(); changed();
+}
 async function savePlan() {
   sync(); const p = S.plan; if (!p.title.trim()) return sm('Give the plan a name.');
   const row = {title:p.title, plan_date:p.plan_date, notes:p.notes, items:p.items};
   const r = p.id ? await sb.from('plans').update(row).eq('id', p.id).select().single() : await sb.from('plans').insert(row).select().single();
   if (r.error) return sm('Save failed: ' + r.error.message);
-  S.plan = r.data; await loadAll(); draw(); toast('Plan saved');
+  S.plan = r.data; S.dirty = false; await loadAll(); draw(); toast('Plan saved');
 }
 async function delPlan() { if (!confirm('Delete this plan?')) return; await sb.from('plans').delete().eq('id', S.plan.id); await loadAll(); go('plans'); }
 function addPicker(did) {
@@ -563,6 +613,91 @@ async function saveMetric(id) {
   dlg.close(); await loadAll(); draw(); toast('Stat updated');
 }
 async function delMetric(id) { if (!confirm('Delete this stat and every entry recorded for it?')) return; await sb.from('metrics').delete().eq('id', id); S.tm = ''; S.sm = ''; await loadAll(); draw(); }
+// ---------- autosave, sharing, offline ----------
+async function autosave() {
+  const p = S.plan; if (!p || !p.id) return; sync(); if (!p.title.trim()) return;
+  const r = await sb.from('plans').update({title:p.title, plan_date:p.plan_date, notes:p.notes, items:p.items}).eq('id', p.id);
+  if (r.error) return toast('Could not save: ' + r.error.message);
+  S.dirty = false; const i = S.plans.findIndex(x => x.id === p.id);
+  if (i >= 0) S.plans[i] = {...S.plans[i], title:p.title, plan_date:p.plan_date, notes:p.notes, items:JSON.parse(JSON.stringify(p.items))};
+  toast('Saved');
+}
+async function sharePlan() {
+  sync(); const p = S.plan; if (!p.title.trim()) return sm('Give the plan a name first.');
+  if (!p.id) { await savePlan(); if (!S.plan.id) return; } else await autosave();
+  let tok = S.plan.share_token;
+  if (!tok) {
+    tok = crypto.randomUUID().replace(/-/g, '');
+    const r = await sb.from('plans').update({share_token:tok}).eq('id', S.plan.id);
+    if (r.error) return sm('Could not create the link: ' + r.error.message);
+    S.plan.share_token = tok; await loadAll();
+  }
+  const link = location.origin + location.pathname + '#share=' + tok;
+  modal(`<h2>Share this plan</h2><p class="meta">Anyone with this link can see this plan and its videos, and nothing else on the site. It always shows the latest saved version.</p>
+  <input id="sl" readonly value="${esc(link)}" onfocus="this.select()"><div class="bar"><button class="ball" onclick="copyLink()">Copy link</button><button class="danger" onclick="stopShare()">Stop sharing</button><button class="alt" onclick="dlg.close()">Close</button></div>`);
+}
+async function copyLink() { const el = $('#sl'); el.select(); try { await navigator.clipboard.writeText(el.value); } catch (e) { document.execCommand('copy'); } toast('Link copied'); }
+async function stopShare() {
+  if (!confirm('Stop sharing? The old link will stop working.')) return;
+  await sb.from('plans').update({share_token:null}).eq('id', S.plan.id); S.plan.share_token = null; await loadAll(); dlg.close(); toast('Sharing turned off');
+}
+async function showShared(tok) {
+  $('#mb').style.display = 'none'; $('#nav').innerHTML = ''; $('#who').textContent = 'Shared practice plan';
+  $('#app').innerHTML = '<p class="meta">Loading plan...</p>';
+  const r = await sb.rpc('get_shared_plan', {t:tok}), p = r.data;
+  if (!p) return $('#app').innerHTML = '<div class="msg">This link is no longer active. Ask the coach for a new one.</div>';
+  const paths = p.items.flatMap(i => [i.video_path, i.thumb_path]).filter(Boolean), m = {};
+  if (paths.length) { const s = await sb.storage.from('drills').createSignedUrls(paths, 14400); (s.data || []).forEach(x => { if (x.signedUrl) m[x.path] = x.signedUrl; }); }
+  const total = p.items.reduce((a, i) => a + (+i.minutes || 0), 0);
+  $('#app').innerHTML = `<h2 style="font-size:32px">${esc(p.title)}</h2><div class="meta">${p.plan_date ? esc(p.plan_date) + ' &middot; ' : ''}${p.items.length} items &middot; ${total} min</div>${p.notes ? `<p style="white-space:pre-wrap">${esc(p.notes)}</p>` : ''}` +
+    p.items.map((i, k) => `<div class="pi" style="display:block;margin-top:10px"><h3>${k + 1}. ${esc(i.title)} <span class="meta">${i.minutes || 0} min</span></h3>${i.category ? `<div class="meta">${esc(i.category)}${i.subcategory ? ' / ' + esc(i.subcategory) : ''}</div>` : ''}
+    ${i.video_path && m[i.video_path] ? `<video src="${m[i.video_path]}" ${m[i.thumb_path] ? `poster="${m[i.thumb_path]}"` : ''} controls playsinline preload="none" style="margin-top:6px"></video>` : ''}
+    ${i.note ? `<p style="white-space:pre-wrap;margin:6px 0 0"><b>Plan note:</b> ${esc(i.note)}</p>` : ''}${i.notes ? `<p style="white-space:pre-wrap;margin:6px 0 0"><b>Drill notes:</b> ${esc(i.notes)}</p>` : ''}</div>`).join('');
+}
+
+// ----- plans saved on the phone (work with no signal) -----
+const idb = () => new Promise((res, rej) => { const r = indexedDB.open('hub', 1); r.onupgradeneeded = () => r.result.createObjectStore('plans', {keyPath:'id'}); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const idbDo = (mode, fn) => idb().then(d => new Promise((res, rej) => { const t = d.transaction('plans', mode), q = fn(t.objectStore('plans')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }));
+const idbPut = v => idbDo('readwrite', s => s.put(v));
+const idbAll = () => idbDo('readonly', s => s.getAll());
+const idbDel = id => idbDo('readwrite', s => s.delete(id));
+async function savePhone() {
+  sync(); const p = S.plan; if (!p.title.trim()) return sm('Give the plan a name first.');
+  if (!p.id) { await savePlan(); if (!S.plan.id) return; } else await autosave();
+  const pl = S.plan, items = [];
+  try {
+    for (let k = 0; k < pl.items.length; k++) {
+      const i = pl.items[k]; sm(`Saving item ${k + 1} of ${pl.items.length}...`);
+      if (i.text) { items.push({title:i.title, text_only:true, minutes:i.minutes, note:i.note}); continue; }
+      const d = drill(i.drill_id); if (!d) continue;
+      const u = await sb.storage.from('drills').createSignedUrl(d.video_path, 3600); if (u.error) throw u.error;
+      const resp = await fetch(u.data.signedUrl); if (!resp.ok) throw new Error('Video download failed');
+      items.push({title:d.title, text_only:false, minutes:i.minutes, note:i.note, category:d.category, subcategory:d.subcategory, notes:d.notes, video:await resp.blob()});
+    }
+    await idbPut({id:pl.id, title:pl.title, plan_date:pl.plan_date, notes:pl.notes, saved:Date.now(), items});
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+    if (!S.offIds.includes(pl.id)) S.offIds.push(pl.id);
+    sm('Saved to this phone. Open it with no signal from Plans, "Plans saved on this phone". Tap Save to phone again after any change.');
+  } catch (e) { sm('Could not save to phone: ' + (e.message || e)); }
+}
+async function openOffline() { try { S.offList = await idbAll(); } catch (e) { S.offList = []; } S.offIds = S.offList.map(x => x.id); S.view = 'offline'; draw(); scrollTo(0, 0); }
+function offlineView() {
+  const l = S.offList.slice().sort((a, b) => (a.plan_date || '9999').localeCompare(b.plan_date || '9999'));
+  const act = S.offline ? 'location.reload()' : (S.user ? "go('plans')" : "go('home')");
+  return `<div class="bar"><button class="alt sm" onclick="${act}">${S.offline ? 'Try again' : 'Back'}</button><h2 style="flex:1">Saved on this phone</h2></div>` +
+    (S.offline ? '<div class="msg">No connection. Your saved plans still work.</div>' : '') +
+    (l.length ? l.map(p => `<div class="row" onclick="openOffPlan('${p.id}')"><div class="grow"><h3>${esc(p.title)}</h3><div class="meta">${p.plan_date || 'No date'} &middot; ${p.items.length} items &middot; saved ${new Date(p.saved).toLocaleDateString('en-CA')}</div></div><button class="danger sm" onclick="event.stopPropagation();delOff('${p.id}')">Remove</button></div>`).join('')
+      : '<div class="msg">Nothing saved yet. Open a plan and tap "Save to phone" while you have a connection.</div>');
+}
+function openOffPlan(id) { S.offPlan = S.offList.find(p => p.id === id); S.view = 'offplan'; draw(); scrollTo(0, 0); }
+function offplanView() {
+  const p = S.offPlan, total = p.items.reduce((a, i) => a + (+i.minutes || 0), 0);
+  return `<div class="bar"><button class="alt sm" onclick="openOffline()">Back</button><h2 style="flex:1;overflow-wrap:anywhere">${esc(p.title)}</h2></div><div class="meta">${p.plan_date || ''} &middot; ${p.items.length} items &middot; ${total} min</div>${p.notes ? `<p style="white-space:pre-wrap">${esc(p.notes)}</p>` : ''}` +
+    p.items.map((i, k) => `<div class="pi" style="display:block;margin-top:10px"><h3>${k + 1}. ${esc(i.title)} <span class="meta">${i.minutes || 0} min</span></h3>${i.category ? `<div class="meta">${esc(i.category)}${i.subcategory ? ' / ' + esc(i.subcategory) : ''}</div>` : ''}
+    ${i.video ? `<video src="${URL.createObjectURL(i.video)}" controls playsinline preload="metadata" style="margin-top:6px"></video>` : ''}
+    ${i.note ? `<p style="white-space:pre-wrap;margin:6px 0 0"><b>Plan note:</b> ${esc(i.note)}</p>` : ''}${i.notes ? `<p style="white-space:pre-wrap;margin:6px 0 0"><b>Drill notes:</b> ${esc(i.notes)}</p>` : ''}</div>`).join('');
+}
+async function delOff(id) { if (!confirm('Remove this plan and its videos from this phone?')) return; await idbDel(id); await openOffline(); }
 boot();
 </script>
 </body>
