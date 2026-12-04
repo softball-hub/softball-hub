@@ -76,8 +76,8 @@ video{width:100%;max-height:36vh;max-height:36dvh;border-radius:8px;background:#
 
 <script>
 // ===== Your two Supabase values (Connect dialog / Project Settings > API Keys) =====
-const SUPABASE_URL = 'https://hzpxbtfpxkajbiebolpk.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_v-eQS_NG5X-9YkFoxh9dHA_X12AnVsk';
+const SUPABASE_URL = 'PASTE_PROJECT_URL';
+const SUPABASE_KEY = 'PASTE_ANON_PUBLIC_KEY';
 // ==================================================================================
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const S = {user:null, role:null, drills:[], thumbs:{}, plans:[], cats:[], subs:[], players:[], metrics:[], entries:[], users:[], pend:0,
@@ -94,6 +94,8 @@ const sm = t => { const e = $('#sm'); if (e) e.innerHTML = `<div class="msg">${e
 const toast = t => { const e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.appendChild(e); setTimeout(() => e.remove(), 2600); };
 const modal = h => { S.cur = ''; dlg.innerHTML = `<div class="dlg">${h}</div>`; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; };
 let lastDrag = 0;
+const vtag = (url, s) => `<video src="${url || ''}${s ? '#t=' + s : ''}" controls playsinline ${s ? `onloadedmetadata="if(!this.dataset.s){this.dataset.s=1;this.currentTime=${+s}}"` : ''}></video>`;
+const useNow = (inp, vid) => { $('#' + inp).value = Math.round($('#' + vid).currentTime * 10) / 10; };
 
 // ---------- load ----------
 async function boot() {
@@ -321,7 +323,7 @@ async function openDrill(id) {
   const d = drill(id), v = await sb.storage.from('drills').createSignedUrl(d.video_path, 3600);
   const ix = S.ctx.indexOf(id), n = S.ctx.length;
   const nav = ix >= 0 && n > 1 ? `<div class="bar" style="justify-content:space-between;flex-wrap:nowrap;margin-top:0"><button class="alt" onclick="stepDrill(-1)">&#8249; Prev</button><span class="meta">${ix + 1} of ${n}</span><button class="alt" onclick="stepDrill(1)">Next &#8250;</button></div>` : '';
-  modal(nav + `<video src="${v.data?.signedUrl || ''}" controls playsinline></video>
+  modal(nav + `${vtag(v.data?.signedUrl, d.start_at)}
   <h2 style="margin-top:8px">${esc(d.title)}</h2><div class="meta">${esc(d.category)}${d.subcategory ? ' / ' + esc(d.subcategory) : ''}</div>
   ${(d.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join('')}
   <p style="white-space:pre-wrap;margin:8px 0">${esc(d.notes)}</p>
@@ -345,13 +347,15 @@ async function editDrill(id) {
   <label>Original Facebook link<input id="eu" value="${esc(d.source_url)}"></label>
   <h3>Thumbnail</h3><p class="meta">Pause the video on the frame you want and tap "Use this frame", or choose a photo.</p>
   <video id="ev1" src="${v.data?.signedUrl || ''}" crossorigin="anonymous" controls playsinline></video>
-  <div class="bar"><button class="alt" onclick="frameThumb('${id}')">Use this frame</button><label class="btn">Choose photo<input type="file" accept="image/*" hidden onchange="photoThumb('${id}',this.files[0])"></label></div><div id="sm"></div>
+  <div class="bar"><button class="alt" onclick="frameThumb('${id}')">Use this frame</button><label class="btn">Choose photo<input type="file" accept="image/*" hidden onchange="photoThumb('${id}',this.files[0])"></label></div>
+  <h3 style="margin-top:8px">Start playback at</h3><p class="meta">Scrub the video above to the moment you want it to start, then tap the button. The whole video is still there if you need to go back.</p>
+  <div class="bar"><input id="est" type="number" step="any" min="0" inputmode="decimal" value="${d.start_at ?? ''}" placeholder="seconds" style="width:110px;margin:0"><button class="alt" onclick="useNow('est','ev1')">Use current position</button><button class="alt" onclick="$('#est').value=''">Clear</button></div><div id="sm"></div>
   <div class="sticky bar"><button onclick="saveEdit('${id}')">Save</button><button class="alt" onclick="dlg.close()">Cancel</button><button class="danger" onclick="delDrill('${id}')">Delete</button></div>`);
   subsInto('ec', 'es', d.subcategory);
 }
 async function saveEdit(id) {
   const title = $('#et').value.trim(); if (!title) return sm('Enter a title.');
-  const r = await sb.from('drills').update({title, category:$('#ec').value, subcategory:$('#es').value || null, tags:$('#eg').value.split(',').map(x => x.trim()).filter(Boolean), notes:$('#en').value, source_url:$('#eu').value || null}).eq('id', id);
+  const r = await sb.from('drills').update({title, category:$('#ec').value, subcategory:$('#es').value || null, tags:$('#eg').value.split(',').map(x => x.trim()).filter(Boolean), notes:$('#en').value, source_url:$('#eu').value || null, start_at:parseFloat($('#est').value) || null}).eq('id', id);
   if (r.error) return sm('Save failed: ' + r.error.message);
   dlg.close(); await loadAll(); draw(); toast('Drill updated');
 }
@@ -389,19 +393,20 @@ function addView() {
   if (!S.cats.length) return '<div class="msg">Add a category first: Menu, then Categories.</div>';
   setTimeout(() => subsInto('c', 's'));
   return `<h2>Add a drill</h2>
-  <label>Video file<input id="f" type="file" accept="video/*"></label>
+  <label>Video file<input id="f" type="file" accept="video/*" onchange="previewFile(this.files[0])"></label><div id="pvbox"></div>
   <label>Title<input id="t" placeholder="e.g. One-knee tee drill"></label>
   <label>Category<select id="c" onchange="subsInto('c','s')">${catOpts()}</select></label>
   <label>Subcategory<select id="s"></select></label>
   <label>Tags (comma separated)<input id="g" placeholder="hips, rotation, 10U"></label>
   <label>Coaching notes<textarea id="n" placeholder="What does this drill teach? Key cues?"></textarea></label>
   <label>Original Facebook link (optional)<input id="u" type="url"></label>
+  <label>Start playback at, in seconds (optional)<input id="st" type="number" step="any" min="0" inputmode="decimal" placeholder="e.g. 15"></label>
   <button class="ball" onclick="saveDrill()">Save to library</button><div id="sm"></div>`;
 }
-function makeThumb(file) {
+function makeThumb(file, at) {
   return new Promise(res => {
     const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = URL.createObjectURL(file);
-    v.onloadeddata = () => { v.currentTime = Math.min(1, (v.duration || 2) / 2); };
+    v.onloadeddata = () => { v.currentTime = at != null ? at : Math.min(1, (v.duration || 2) / 2); };
     v.onseeked = () => { const c = document.createElement('canvas'); c.width = 480; c.height = Math.round(480 * v.videoHeight / v.videoWidth) || 270;
       c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); c.toBlob(res, 'image/jpeg', .75); URL.revokeObjectURL(v.src); };
     v.onerror = () => res(null); setTimeout(() => res(null), 8000);
@@ -416,8 +421,8 @@ async function saveDrill() {
   const up = await sb.storage.from('drills').upload(vp, f, {contentType:f.type || 'video/mp4'});
   if (up.error) return sm('Upload failed: ' + up.error.message);
   let tp = null;
-  try { const b = await makeThumb(f); if (b) { tp = `thumbs/${id}.jpg`; const r = await sb.storage.from('drills').upload(tp, b, {contentType:'image/jpeg'}); if (r.error) tp = null; } } catch (e) {}
-  const ins = await sb.from('drills').insert({title, category:$('#c').value, subcategory:$('#s').value || null, tags:$('#g').value.split(',').map(x => x.trim()).filter(Boolean), notes:$('#n').value, source_url:$('#u').value || null, video_path:vp, thumb_path:tp});
+  try { const b = await makeThumb(f, parseFloat($('#st').value) || undefined); if (b) { tp = `thumbs/${id}.jpg`; const r = await sb.storage.from('drills').upload(tp, b, {contentType:'image/jpeg'}); if (r.error) tp = null; } } catch (e) {}
+  const ins = await sb.from('drills').insert({title, category:$('#c').value, subcategory:$('#s').value || null, tags:$('#g').value.split(',').map(x => x.trim()).filter(Boolean), notes:$('#n').value, source_url:$('#u').value || null, start_at:parseFloat($('#st').value) || null, video_path:vp, thumb_path:tp});
   if (ins.error) return sm('Save failed: ' + ins.error.message);
   await loadAll(); S.view = 'add'; draw(); sm('Saved "' + title + '". Add another or go to Library.');
 }
@@ -472,7 +477,7 @@ async function openPlanDrill(k) {
     <label>Notes<textarea id="po">${esc(i.note || '')}</textarea></label><div class="sticky bar"><button class="ball" onclick="donePlanDrill(${k})">Done</button><button class="alt" onclick="dlg.close()">Cancel</button></div>`);
   const d = drill(i.drill_id); if (!d) return toast('That drill was removed from the library.');
   const v = await sb.storage.from('drills').createSignedUrl(d.video_path, 3600);
-  modal(`<video src="${v.data?.signedUrl || ''}" controls playsinline></video><h2 style="margin-top:8px">${esc(d.title)}</h2><div class="meta">${esc(d.category)}${d.subcategory ? ' / ' + esc(d.subcategory) : ''}</div>
+  modal(`${vtag(v.data?.signedUrl, d.start_at)}<h2 style="margin-top:8px">${esc(d.title)}</h2><div class="meta">${esc(d.category)}${d.subcategory ? ' / ' + esc(d.subcategory) : ''}</div>
   ${d.notes ? `<p style="white-space:pre-wrap;margin:8px 0"><b>Drill notes:</b> ${esc(d.notes)}</p>` : ''}
   <div class="inl" style="margin:8px 0"><label for="pm">Minutes</label><input id="pm" type="number" min="0" value="${i.minutes || 10}" style="width:90px"></div>
   <label>Notes for this plan<textarea id="po">${esc(i.note || '')}</textarea></label>
@@ -651,7 +656,7 @@ async function showShared(tok) {
   const total = p.items.reduce((a, i) => a + (+i.minutes || 0), 0);
   $('#app').innerHTML = `<h2 style="font-size:32px">${esc(p.title)}</h2><div class="meta">${p.plan_date ? esc(p.plan_date) + ' &middot; ' : ''}${p.items.length} items &middot; ${total} min</div>${p.notes ? `<p style="white-space:pre-wrap">${esc(p.notes)}</p>` : ''}` +
     p.items.map((i, k) => `<div class="pi" style="display:block;margin-top:10px"><h3>${k + 1}. ${esc(i.title)} <span class="meta">${i.minutes || 0} min</span></h3>${i.category ? `<div class="meta">${esc(i.category)}${i.subcategory ? ' / ' + esc(i.subcategory) : ''}</div>` : ''}
-    ${i.video_path && m[i.video_path] ? `<video src="${m[i.video_path]}" ${m[i.thumb_path] ? `poster="${m[i.thumb_path]}"` : ''} controls playsinline preload="none" style="margin-top:6px"></video>` : ''}
+    ${i.video_path && m[i.video_path] ? `<video src="${m[i.video_path]}${i.start_at ? '#t=' + i.start_at : ''}" ${m[i.thumb_path] ? `poster="${m[i.thumb_path]}"` : ''} controls playsinline preload="none" style="margin-top:6px"></video>` : ''}
     ${i.note ? `<p style="white-space:pre-wrap;margin:6px 0 0"><b>Plan note:</b> ${esc(i.note)}</p>` : ''}${i.notes ? `<p style="white-space:pre-wrap;margin:6px 0 0"><b>Drill notes:</b> ${esc(i.notes)}</p>` : ''}</div>`).join('');
 }
 
@@ -672,7 +677,7 @@ async function savePhone() {
       const d = drill(i.drill_id); if (!d) continue;
       const u = await sb.storage.from('drills').createSignedUrl(d.video_path, 3600); if (u.error) throw u.error;
       const resp = await fetch(u.data.signedUrl); if (!resp.ok) throw new Error('Video download failed');
-      items.push({title:d.title, text_only:false, minutes:i.minutes, note:i.note, category:d.category, subcategory:d.subcategory, notes:d.notes, video:await resp.blob()});
+      items.push({title:d.title, text_only:false, minutes:i.minutes, note:i.note, category:d.category, subcategory:d.subcategory, notes:d.notes, start_at:d.start_at, video:await resp.blob()});
     }
     await idbPut({id:pl.id, title:pl.title, plan_date:pl.plan_date, notes:pl.notes, saved:Date.now(), items});
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
@@ -694,10 +699,14 @@ function offplanView() {
   const p = S.offPlan, total = p.items.reduce((a, i) => a + (+i.minutes || 0), 0);
   return `<div class="bar"><button class="alt sm" onclick="openOffline()">Back</button><h2 style="flex:1;overflow-wrap:anywhere">${esc(p.title)}</h2></div><div class="meta">${p.plan_date || ''} &middot; ${p.items.length} items &middot; ${total} min</div>${p.notes ? `<p style="white-space:pre-wrap">${esc(p.notes)}</p>` : ''}` +
     p.items.map((i, k) => `<div class="pi" style="display:block;margin-top:10px"><h3>${k + 1}. ${esc(i.title)} <span class="meta">${i.minutes || 0} min</span></h3>${i.category ? `<div class="meta">${esc(i.category)}${i.subcategory ? ' / ' + esc(i.subcategory) : ''}</div>` : ''}
-    ${i.video ? `<video src="${URL.createObjectURL(i.video)}" controls playsinline preload="metadata" style="margin-top:6px"></video>` : ''}
+    ${i.video ? `<video src="${URL.createObjectURL(i.video)}${i.start_at ? '#t=' + i.start_at : ''}" ${i.start_at ? `onloadedmetadata="if(!this.dataset.s){this.dataset.s=1;this.currentTime=${+i.start_at}}"` : ''} controls playsinline preload="metadata" style="margin-top:6px"></video>` : ''}
     ${i.note ? `<p style="white-space:pre-wrap;margin:6px 0 0"><b>Plan note:</b> ${esc(i.note)}</p>` : ''}${i.notes ? `<p style="white-space:pre-wrap;margin:6px 0 0"><b>Drill notes:</b> ${esc(i.notes)}</p>` : ''}</div>`).join('');
 }
 async function delOff(id) { if (!confirm('Remove this plan and its videos from this phone?')) return; await idbDel(id); await openOffline(); }
+function previewFile(f) {
+  const b = $('#pvbox'); if (!f) { b.innerHTML = ''; return; }
+  b.innerHTML = `<video id="pv" src="${URL.createObjectURL(f)}" controls playsinline></video><div class="bar"><button class="alt sm" onclick="useNow('st','pv')">Start video here</button><span class="meta">Pause on the moment you want, then tap.</span></div>`;
+}
 boot();
 </script>
 </body>
