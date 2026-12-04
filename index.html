@@ -76,18 +76,20 @@ video{width:100%;max-height:36vh;max-height:36dvh;border-radius:8px;background:#
 
 <script>
 // ===== Your two Supabase values (Connect dialog / Project Settings > API Keys) =====
-const SUPABASE_URL = 'PASTE_PROJECT_URL';
-const SUPABASE_KEY = 'PASTE_ANON_PUBLIC_KEY';
+const SUPABASE_URL = 'https://hzpxbtfpxkajbiebolpk.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_v-eQS_NG5X-9YkFoxh9dHA_X12AnVsk';
 // ==================================================================================
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+window.addEventListener('error', e => { const a = document.getElementById('app'); if (a && !a.innerHTML.trim()) a.innerHTML = '<div class="msg">The page hit a problem while loading: ' + String(e.message || e).replace(/</g, '&lt;') + '</div>'; });
+const sb = window.supabase ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 const S = {user:null, role:null, drills:[], thumbs:{}, plans:[], cats:[], subs:[], players:[], metrics:[], entries:[], users:[], pend:0,
-  view:'home', q:'', cat:'', sub:'', ctx:[], cur:'', plan:null, old:false, dirty:false, offline:false, offIds:[], offList:[], offPlan:null, sv:'player', pid:'', tm:'', sm:'', td:''};
+  sizes:{}, view:'home', q:'', cat:'', sub:'', ctx:[], cur:'', plan:null, old:false, dirty:false, offline:false, offIds:[], offList:[], offPlan:null, sv:'player', pid:'', tm:'', sm:'', td:''};
 const $ = s => document.querySelector(s);
 const dlg = $('#d1');
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isAdmin = () => S.role === 'admin';
 const drill = id => S.drills.find(d => d.id === id);
 const player = id => S.players.find(p => p.id === id);
+const fmt = n => !n ? '' : n >= 1e9 ? (n / 1e9).toFixed(2) + ' GB' : n >= 1e7 ? Math.round(n / 1e6) + ' MB' : (n / 1e6).toFixed(1) + ' MB';
 const todayStr = () => new Date().toLocaleDateString('en-CA');
 const thumbStyle = d => S.thumbs[d.thumb_path] ? `style="background-image:url('${S.thumbs[d.thumb_path]}')"` : '';
 const sm = t => { const e = $('#sm'); if (e) e.innerHTML = `<div class="msg">${esc(t)}</div>`; };
@@ -102,13 +104,13 @@ async function boot() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   if (location.hash.startsWith('#share=')) return showShared(location.hash.slice(7));
   idbAll().then(l => { S.offIds = l.map(x => x.id); }).catch(() => {});
-  if (!navigator.onLine) { S.offline = true; return openOffline(); }
+  if (!navigator.onLine || !sb) { S.offline = true; return openOffline(); }
   const {data:{session}} = await sb.auth.getSession();
   S.user = session?.user || null;
   if (S.user) { try { await loadAll(); } catch (e) { S.offline = true; return openOffline(); } }
   draw();
 }
-sb.auth.onAuthStateChange((ev, session) => { if (ev === 'SIGNED_IN' && !S.user) { S.user = session.user; loadAll().then(draw); } });
+if (sb) sb.auth.onAuthStateChange((ev, session) => { if (ev === 'SIGNED_IN' && !S.user) { S.user = session.user; loadAll().then(draw); } });
 async function loadAll() {
   const p = await sb.from('profiles').select('role').eq('id', S.user.id).single();
   if (p.error && /fetch|network|load failed/i.test(p.error.message || '')) throw new Error('offline');
@@ -126,6 +128,8 @@ async function loadAll() {
     const t = await sb.storage.from('drills').createSignedUrls(paths, 3600);
     (t.data || []).forEach(x => { if (x.signedUrl) S.thumbs[x.path] = x.signedUrl; });
   }
+  const [lv, lt] = await Promise.all([sb.storage.from('drills').list('videos', {limit:1000}), sb.storage.from('drills').list('thumbs', {limit:1000})]);
+  S.sizes = {}; (lv.data || []).forEach(o => { S.sizes['videos/' + o.name] = o.metadata?.size || 0; }); (lt.data || []).forEach(o => { S.sizes['thumbs/' + o.name] = o.metadata?.size || 0; });
   if (isAdmin()) {
     const [a, b, e, pc] = await Promise.all([
       sb.from('players').select('*').order('name'),
@@ -151,7 +155,7 @@ function draw() {
   const tabs = [['home','Library'], ...(isAdmin() ? [['add','Add drill']] : []), ['plans','Plans'], ...(isAdmin() ? [['players','Players'],['stats','Stats']] : [])];
   const main = {home:'home', add:'add', plans:'plans', plan:'plans', players:'players', stats:'stats'}[S.view];
   $('#nav').innerHTML = tabs.map(([v, l]) => `<button class="${main === v ? 'on' : ''}" onclick="go('${v}')">${l}</button>`).join('');
-  $('#app').innerHTML = {home:homeView, add:addView, plans:plansView, plan:planEditor, players:playersView, stats:statsView, menu:menuView, cats:catsView, mstat:mstatView, users:usersView}[S.view]();
+  $('#app').innerHTML = {home:homeView, add:addView, plans:plansView, plan:planEditor, players:playersView, stats:statsView, menu:menuView, cats:catsView, mstat:mstatView, users:usersView, storage:storageView}[S.view]();
   if (S.view === 'plan') sortable($('#pl'), order => { sync(); S.plan.items = order.map(k => S.plan.items[+k]); changed(); });
   if (S.view === 'cats') sortable($('#cl'), async order => { await Promise.all(order.map((id, i) => sb.from('categories').update({sort:i + 1}).eq('id', id))); await loadAll(); draw(); });
 }
@@ -215,7 +219,7 @@ async function signOut() { await sb.auth.signOut(); location.reload(); }
 // ---------- menu ----------
 function menuView() {
   const b = (v, l, x) => `<button class="alt mi" onclick="go('${v}')">${l}${x || ''}</button>`;
-  return `<h2 style="margin-bottom:10px">Menu</h2>` + (isAdmin() ? b('cats', 'Categories and subcategories') + b('mstat', 'Stats setup (add or edit stats)') +
+  return `<h2 style="margin-bottom:10px">Menu</h2>` + (isAdmin() ? b('cats', 'Categories and subcategories') + b('mstat', 'Stats setup (add or edit stats)') + b('storage', 'Storage and video sizes') +
     b('users', 'Approve and manage users', S.pend ? ` <b style="background:var(--ball);border-radius:99px;padding:1px 8px;margin-left:6px">${S.pend} waiting</b>` : '') : '') +
     `<button class="danger mi" onclick="signOut()">Sign out</button>`;
 }
@@ -272,6 +276,16 @@ async function delSub(cid, sid) {
   refreshCat(cid);
 }
 
+// ---------- storage ----------
+function storageView() {
+  const vids = S.drills.map(d => ({d, n:S.sizes[d.video_path] || 0})).sort((a, b) => b.n - a.n); S.ctx = vids.map(x => x.d.id);
+  const vt = vids.reduce((a, x) => a + x.n, 0), tt = Object.entries(S.sizes).filter(([k]) => k.startsWith('thumbs/')).reduce((a, [, n]) => a + n, 0), tot = vt + tt, pct = Math.min(100, Math.round(tot / 1e7));
+  return back('menu', 'Storage') + `<p class="meta">The free Supabase plan includes 1 GB of file storage. Videos are almost all of it.</p>
+  <div style="background:#e1e6e3;border-radius:99px;height:14px;overflow:hidden;margin:8px 0"><div style="width:${pct}%;height:100%;background:${pct > 85 ? '#c0392b' : 'var(--ink)'}"></div></div>
+  <div class="tot">${fmt(tot) || '0 MB'} of 1 GB (${pct}%)</div><div class="meta" style="margin-bottom:10px">Videos ${fmt(vt) || '0 MB'} &middot; thumbnails ${fmt(tt) || '0 MB'} &middot; ${vids.length} drills</div>
+  <p class="meta">Largest first. Tap a drill to open it.</p>` + vids.map(({d, n}) => `<div class="row" onclick="openDrill('${d.id}')"><div class="thumb" style="width:64px;height:40px" ${thumbStyle(d)}></div><div class="grow"><b style="overflow-wrap:anywhere">${esc(d.title)}</b><div class="meta">${esc(d.category)}</div></div><b>${fmt(n) || '?'}</b></div>`).join('');
+}
+
 // ---------- users ----------
 const roleLabel = r => ({pending:'Waiting for approval', viewer:'User', admin:'Admin'}[r] || r);
 function usersView() {
@@ -316,7 +330,7 @@ function homeList() {
 }
 function setCat(i) { S.cat = i < 0 ? '' : S.cats[i].name; S.sub = ''; $('#hl').innerHTML = homeList(); scrollTo(0, 0); }
 function setSub(i) { S.sub = i < 0 ? '' : subsFor(S.cat)[i]; $('#hl').innerHTML = homeList(); }
-const card = d => `<div class="row" onclick="openDrill('${d.id}')"><div class="thumb" ${thumbStyle(d)}></div><div class="grow"><h3>${esc(d.title)}</h3><div class="meta">${esc(d.category)}${d.subcategory ? ' / ' + esc(d.subcategory) : ''}</div>${(d.tags || []).slice(0, 4).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+const card = d => `<div class="row" onclick="openDrill('${d.id}')"><div class="thumb" ${thumbStyle(d)}></div><div class="grow"><h3>${esc(d.title)}</h3><div class="meta">${esc(d.category)}${d.subcategory ? ' / ' + esc(d.subcategory) : ''}${S.sizes[d.video_path] ? ' &middot; ' + fmt(S.sizes[d.video_path]) : ''}</div>${(d.tags || []).slice(0, 4).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
   <button class="plus" aria-label="Add to plan" onclick="event.stopPropagation();addPicker('${d.id}')">+</button></div>`;
 
 async function openDrill(id) {
@@ -324,7 +338,7 @@ async function openDrill(id) {
   const ix = S.ctx.indexOf(id), n = S.ctx.length;
   const nav = ix >= 0 && n > 1 ? `<div class="bar" style="justify-content:space-between;flex-wrap:nowrap;margin-top:0"><button class="alt" onclick="stepDrill(-1)">&#8249; Prev</button><span class="meta">${ix + 1} of ${n}</span><button class="alt" onclick="stepDrill(1)">Next &#8250;</button></div>` : '';
   modal(nav + `${vtag(v.data?.signedUrl, d.start_at)}
-  <h2 style="margin-top:8px">${esc(d.title)}</h2><div class="meta">${esc(d.category)}${d.subcategory ? ' / ' + esc(d.subcategory) : ''}</div>
+  <h2 style="margin-top:8px">${esc(d.title)}</h2><div class="meta">${esc(d.category)}${d.subcategory ? ' / ' + esc(d.subcategory) : ''}${S.sizes[d.video_path] ? ' &middot; ' + fmt(S.sizes[d.video_path]) : ''}</div>
   ${(d.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join('')}
   <p style="white-space:pre-wrap;margin:8px 0">${esc(d.notes)}</p>
   ${d.source_url ? `<p class="meta">Source: <a href="${esc(d.source_url)}" target="_blank" rel="noopener">original link</a></p>` : ''}
@@ -345,7 +359,7 @@ async function editDrill(id) {
   <label>Tags (comma separated)<input id="eg" value="${esc((d.tags || []).join(', '))}"></label>
   <label>Coaching notes<textarea id="en">${esc(d.notes)}</textarea></label>
   <label>Original Facebook link<input id="eu" value="${esc(d.source_url)}"></label>
-  <h3>Thumbnail</h3><p class="meta">Pause the video on the frame you want and tap "Use this frame", or choose a photo.</p>
+  <p class="meta">Video file size: ${fmt(S.sizes[d.video_path]) || 'unknown'}</p><h3>Thumbnail</h3><p class="meta">Pause the video on the frame you want and tap "Use this frame", or choose a photo.</p>
   <video id="ev1" src="${v.data?.signedUrl || ''}" crossorigin="anonymous" controls playsinline></video>
   <div class="bar"><button class="alt" onclick="frameThumb('${id}')">Use this frame</button><label class="btn">Choose photo<input type="file" accept="image/*" hidden onchange="photoThumb('${id}',this.files[0])"></label></div>
   <h3 style="margin-top:8px">Start playback at</h3><p class="meta">Scrub the video above to the moment you want it to start, then tap the button. The whole video is still there if you need to go back.</p>
@@ -457,7 +471,7 @@ function planEditor() {
   <p class="meta noprint" style="margin:0 0 6px">Tap an item to open it. Press and hold an item, then drag to reorder.</p>
   <div id="pl" class="sortable">${p.items.map((i, k) => `<div class="pi" data-k="${k}"><span class="grip">&#8942;&#8942;</span><div onclick="if(clickOk())openPlanDrill(${k})" style="min-width:0"><b style="overflow-wrap:anywhere">${k + 1}. ${esc(itTitle(i))}</b>${i.text ? ' <span class="tag">text only</span>' : ''}${i.note ? `<div class="meta">${esc(i.note)}</div>` : ''}</div>
     <input id="m${k}" type="number" min="0" value="${i.minutes || 10}" aria-label="Minutes" oninput="liveTot()" ${ch}><button class="danger sm noprint" onclick="rmItem(${k})">X</button></div>`).join('') || '<div class="msg">No items yet. Add a drill or a text-only item below, or tap + in the Library.</div>'}</div>
-  <div class="tot">Total: ${total} min</div>
+  <div class="tot">Total: ${total} min</div><div class="meta">Videos in this plan: about ${fmt(p.items.reduce((a, i) => a + (i.text ? 0 : (S.sizes[drill(i.drill_id)?.video_path] || 0)), 0)) || '0 MB'} (the size if you save it to your phone)</div>
   <div class="bar noprint"><select id="ad" style="flex:1;margin:0"><option value="">Add a drill...</option>${S.drills.slice().sort((a, b) => a.category.localeCompare(b.category)).map(d => `<option value="${d.id}">${esc(d.category)}: ${esc(d.title)}</option>`).join('')}</select><button class="ball" onclick="addDrillToPlan()">Add</button></div>
   <div class="bar noprint"><input id="ti" placeholder="Text-only item, e.g. Water break" style="flex:1;margin:0"><button class="alt" onclick="addTextItem()">Add text</button></div>
   <label>Plan notes<textarea id="pn" ${ch}>${esc(p.notes || '')}</textarea></label>
@@ -686,12 +700,13 @@ async function savePhone() {
   } catch (e) { sm('Could not save to phone: ' + (e.message || e)); }
 }
 async function openOffline() { try { S.offList = await idbAll(); } catch (e) { S.offList = []; } S.offIds = S.offList.map(x => x.id); S.view = 'offline'; draw(); scrollTo(0, 0); }
+const planSize = p => p.items.reduce((a, i) => a + (i.video?.size || 0), 0);
 function offlineView() {
   const l = S.offList.slice().sort((a, b) => (a.plan_date || '9999').localeCompare(b.plan_date || '9999'));
   const act = S.offline ? 'location.reload()' : (S.user ? "go('plans')" : "go('home')");
   return `<div class="bar"><button class="alt sm" onclick="${act}">${S.offline ? 'Try again' : 'Back'}</button><h2 style="flex:1">Saved on this phone</h2></div>` +
-    (S.offline ? '<div class="msg">No connection. Your saved plans still work.</div>' : '') +
-    (l.length ? l.map(p => `<div class="row" onclick="openOffPlan('${p.id}')"><div class="grow"><h3>${esc(p.title)}</h3><div class="meta">${p.plan_date || 'No date'} &middot; ${p.items.length} items &middot; saved ${new Date(p.saved).toLocaleDateString('en-CA')}</div></div><button class="danger sm" onclick="event.stopPropagation();delOff('${p.id}')">Remove</button></div>`).join('')
+    (S.offline ? '<div class="msg">No connection. Your saved plans still work.</div>' : '') + (l.length ? `<p class="meta">Total on this phone: <b>${fmt(l.reduce((a, p) => a + planSize(p), 0)) || '0 MB'}</b></p>` : '') +
+    (l.length ? l.map(p => `<div class="row" onclick="openOffPlan('${p.id}')"><div class="grow"><h3>${esc(p.title)}</h3><div class="meta">${p.plan_date || 'No date'} &middot; ${p.items.length} items &middot; <b>${fmt(planSize(p)) || '0 MB'}</b> &middot; saved ${new Date(p.saved).toLocaleDateString('en-CA')}</div></div><button class="danger sm" onclick="event.stopPropagation();delOff('${p.id}')">Remove</button></div>`).join('')
       : '<div class="msg">Nothing saved yet. Open a plan and tap "Save to phone" while you have a connection.</div>');
 }
 function openOffPlan(id) { S.offPlan = S.offList.find(p => p.id === id); S.view = 'offplan'; draw(); scrollTo(0, 0); }
